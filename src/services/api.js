@@ -2,11 +2,13 @@
 import axios from 'axios'
 
 // http://localhost:5000/api
-// https://sunbeting.com/api
+// https://sunbett.com/api
 // http://77.216.150.186/api
 // Create axios instance
+// '/api' = same-origin: nginx ina-proxy /api -> 127.0.0.1:5000/api.
+// Hii inafanya kazi kwa localhost, IP na domain bila kubadilisha code.
 const api = axios.create({
-  baseURL: 'http://77.216.150.186/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',   
