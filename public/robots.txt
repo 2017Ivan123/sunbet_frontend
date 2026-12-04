@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /deposite
+Disallow: /withdraw
+Disallow: /bets
+Disallow: /notifications
+
+Sitemap: https://sunbett.com/sitemap.xml
