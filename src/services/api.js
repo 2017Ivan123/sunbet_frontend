@@ -1,13 +1,12 @@
 // services/api.js
 import axios from 'axios'
-// http://13.140.157.161:5000/api
-// https://vatesbet.com//api/api
+
 // http://localhost:5000/api
 // https://sunbeting.com/api
-// http://169.58.130.62/api
+// http://77.216.150.186/api
 // Create axios instance
 const api = axios.create({
-  baseURL: 'https://sunbeting.com/api',
+  baseURL: 'http://77.216.150.186/api',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',   
