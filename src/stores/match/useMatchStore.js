@@ -20,13 +20,30 @@ export const useMatchStore = defineStore('match', {
       this.loading = true
       this.error = null
       try {
-        const [upcomingRes, liveRes] = await Promise.all([
+        // Promise.allSettled: endpoint moja ikichelewa/ikifeli, nyingine
+        // isiangushe page yote.
+        const [upcomingResult, liveResult] = await Promise.allSettled([
           matchService.getUpcomingMatches(),
           matchService.getLiveMatches()
         ])
 
-        this.upcomingMatches = upcomingRes.data.data || []
-        this.liveMatches = liveRes.data.data || []
+        if (upcomingResult.status === 'fulfilled') {
+          this.upcomingMatches = upcomingResult.value.data.data || []
+        } else {
+          console.error('[MATCH STORE] upcoming failed:', upcomingResult.reason?.message)
+          this.upcomingMatches = this.upcomingMatches || []
+        }
+
+        if (liveResult.status === 'fulfilled') {
+          this.liveMatches = liveResult.value.data.data || []
+        } else {
+          console.error('[MATCH STORE] live failed:', liveResult.reason?.message)
+          this.liveMatches = this.liveMatches || []
+        }
+
+        if (upcomingResult.status === 'rejected' && liveResult.status === 'rejected') {
+          throw upcomingResult.reason
+        }
 
         // Onyesha matches mara moja. Football API live inaweza kuwa slow;
         // isisimamishe UI (ndiyo ilikuwa sababu ya "too long loading").
