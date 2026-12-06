@@ -102,7 +102,7 @@ const matchStore = useMatchStore()
 const { upcomingMatches, loading } = storeToRefs(matchStore)
 
 // ---- State ----
-const isLoading = ref(true)
+const isLoading = ref(upcomingMatches.value.length === 0)
 const selectedSport = ref('all')
 const allGames = ref([])
 const collapsedLeagues = ref({})
@@ -174,7 +174,14 @@ const transformMatch = (dbMatch) => {
 
 // ---- Load Upcoming Games Only ----
 const loadGames = async () => {
-  isLoading.value = true
+  if (upcomingMatches.value.length > 0) {
+    allGames.value = upcomingMatches.value.map(transformMatch)
+    updateSportCounts()
+    isLoading.value = false
+  } else {
+    isLoading.value = true
+  }
+
   try {
     await matchStore.fetchAllMatches()
     allGames.value = upcomingMatches.value.map(transformMatch)
@@ -219,11 +226,9 @@ const filteredGames = computed(() => {
 
 // Watch upcomingMatches updates in real-time
 watch(upcomingMatches, (newUpcomingMatches) => {
-  if (!loading.value) {
-    allGames.value = newUpcomingMatches.map(transformMatch)
-    updateSportCounts()
-  }
-}, { deep: true })
+  allGames.value = newUpcomingMatches.map(transformMatch)
+  updateSportCounts()
+})
 
 onMounted(() => {
   loadGames()

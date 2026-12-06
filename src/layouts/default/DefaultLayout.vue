@@ -90,7 +90,7 @@ const betStore = useBetStore()
 const isBetSlipOpen = ref(false)
 
 // ---- Loading State ----
-const isLoading = ref(true)
+const isLoading = ref(false)
 
 // ---- Auth state ----
 const isLoggedIn = computed(() => authStore.isLoggedIn)
@@ -147,14 +147,6 @@ const handleLogout = () => {
   authStore.logout()
   closeMobileSidebar()
 }
-
-// ---- Simulate loading ----
-onMounted(() => {
-  // Simulate loading delay
-  setTimeout(() => {
-    isLoading.value = false
-  }, 800)
-})
 
 // ---- Win Celebration ----
 const currentCelebrationWin = ref(null)

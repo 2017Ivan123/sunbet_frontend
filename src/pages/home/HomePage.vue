@@ -182,7 +182,7 @@ const betStore = useBetStore()
 const matchStore = useMatchStore()
 const { upcomingMatches, liveMatches, loading } = storeToRefs(matchStore)
 
-const isLoading = ref(true)
+const isLoading = ref(upcomingMatches.value.length === 0 && liveMatches.value.length === 0)
 const allGames = ref([])
 const displayGames = ref([])
 const allLiveGames = ref([])
@@ -207,7 +207,7 @@ let autoRefreshTimer = null
 const navigateToSports = () => router.push({ name: 'sports' })
 const navigateToLive = () => router.push({ name: 'live' })
 const navigateToMatch = (matchId) => router.push({ name: 'sport-detail', params: { id: matchId } })
-const refreshMatches = async () => await loadGames()
+const refreshMatches = async () => await loadGames(true)
 
 // ============================================
 // 🔄 TRANSFORM MATCH (UPCOMING ONLY)
@@ -347,19 +347,28 @@ const selectHomepageMatches = (matches) => {
 const selectHomepageUpcomingMatches = (matches) => selectHomepageMatches(matches)
 const selectHomepageLiveMatches = (matches) => selectHomepageMatches(matches)
 
-const loadGames = async () => {
-  isLoading.value = true
+const syncFromStore = () => {
+  const mapped = upcomingMatches.value.map(transformMatch)
+  allGames.value = mapped
+  displayGames.value = selectHomepageUpcomingMatches(mapped)
+
+  const mappedLive = liveMatches.value.map(transformLiveMatch)
+  allLiveGames.value = mappedLive
+  liveDisplayGames.value = selectHomepageLiveMatches(mappedLive)
+}
+
+const loadGames = async (force = false) => {
+  const hasCached = upcomingMatches.value.length > 0 || liveMatches.value.length > 0
+  if (hasCached) {
+    syncFromStore()
+    isLoading.value = false
+  } else {
+    isLoading.value = true
+  }
+
   try {
-    await matchStore.fetchAllMatches()
-
-    const mapped = upcomingMatches.value.map(transformMatch)
-    allGames.value = mapped
-    displayGames.value = selectHomepageUpcomingMatches(mapped)
-
-    const mappedLive = liveMatches.value.map(transformLiveMatch)
-    allLiveGames.value = mappedLive
-    liveDisplayGames.value = selectHomepageLiveMatches(mappedLive)
-
+    await matchStore.fetchAllMatches({ force })
+    syncFromStore()
   } catch (error) {
     console.error('Error loading games:', error)
   } finally {
@@ -370,13 +379,8 @@ const loadGames = async () => {
 // 🔄 SILENT AUTO-REFRESH: Inarefresh data tu (bila skeleton/loading, page haishake)
 const refreshDataSilently = async () => {
   try {
-    await matchStore.fetchAllMatches()
-    const mapped = upcomingMatches.value.map(transformMatch)
-    allGames.value = mapped
-    displayGames.value = selectHomepageUpcomingMatches(mapped)
-    const mappedLive = liveMatches.value.map(transformLiveMatch)
-    allLiveGames.value = mappedLive
-    liveDisplayGames.value = selectHomepageLiveMatches(mappedLive)
+    await matchStore.fetchAllMatches({ force: true })
+    syncFromStore()
   } catch (err) {
     console.error('Silent refresh error:', err)
   }
@@ -412,20 +416,16 @@ const totalFootballGamesCount = computed(() => allGames.value.filter((game) => g
 const liveTotalCount = computed(() => allLiveGames.value.length)
 
 watch(upcomingMatches, (newMatches) => {
-  if (!loading.value) {
-    const mapped = newMatches.map(transformMatch)
-    allGames.value = mapped
-    displayGames.value = selectHomepageUpcomingMatches(mapped)
-  }
-}, { deep: true })
+  const mapped = newMatches.map(transformMatch)
+  allGames.value = mapped
+  displayGames.value = selectHomepageUpcomingMatches(mapped)
+})
 
 watch(liveMatches, (newLiveMatches) => {
-  if (!loading.value) {
-    const mapped = newLiveMatches.map(transformLiveMatch)
-    allLiveGames.value = mapped
-    liveDisplayGames.value = selectHomepageLiveMatches(mapped)
-  }
-}, { deep: true })
+  const mapped = newLiveMatches.map(transformLiveMatch)
+  allLiveGames.value = mapped
+  liveDisplayGames.value = selectHomepageLiveMatches(mapped)
+})
 
 const recentWinners = [
   { initials: 'JM', phone: '+255677***123', name: 'James M.', bet: 'Accumulator x8', sport: 'Football', amount: 'TZS 4,200,000', time: '5 min ago', avatarColor: '#A32D2D' },
