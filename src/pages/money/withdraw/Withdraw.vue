@@ -184,6 +184,32 @@
         </div>
       </div>
 
+      <!-- Not Allowed Modal (non-admin users) -->
+      <div v-if="showNotAllowedModal" class="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" @click="closeNotAllowedModal"></div>
+        <div class="relative bg-gray-800 border border-amber-500/20 rounded-2xl p-8 w-full max-w-md shadow-2xl shadow-amber-500/5 animate-fadeIn">
+          <div class="text-center">
+            <div class="w-20 h-20 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg class="w-10 h-10 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-100 mb-2">Account Activation Required</h3>
+            <p class="text-gray-400 text-sm mb-6">
+              Please activate your account to withdraw.
+            </p>
+            <button
+              @click="closeNotAllowedModal"
+              class="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-xl transition-all duration-200"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Error Modal -->
       <div v-if="showErrorModal" class="fixed inset-0 z-50 flex items-center justify-center px-4">
         <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" @click="closeErrorModal"></div>
@@ -232,6 +258,7 @@ const withdrawAmount = ref(0)
 const isProcessing = ref(false)
 const showSuccessModal = ref(false)
 const showErrorModal = ref(false)
+const showNotAllowedModal = ref(false)
 const lastWithdrawAmount = ref(0)
 const errorMessage = ref('')
 
@@ -246,6 +273,7 @@ const quickWithdrawAmounts = [
 // Computed
 const balance = computed(() => authStore.userBalance)
 const formattedBalance = computed(() => authStore.formattedBalance)
+const isAdmin = computed(() => authStore.isAdmin)
 
 // Methods
 const setMaxAmount = () => {
@@ -253,6 +281,12 @@ const setMaxAmount = () => {
 }
 
 const handleWithdraw = async () => {
+  // Only ADMIN accounts are allowed to withdraw.
+  if (!isAdmin.value) {
+    showNotAllowedModal.value = true
+    return
+  }
+
   // Validation - Minimum
   if (!withdrawAmount.value || withdrawAmount.value < MINIMUM_WITHDRAW) {
     errorMessage.value = `Minimum withdrawal is TSh ${MINIMUM_WITHDRAW.toLocaleString()}`
@@ -315,10 +349,14 @@ const closeErrorModal = () => {
   errorMessage.value = ''
 }
 
+const closeNotAllowedModal = () => {
+  showNotAllowedModal.value = false
+}
+
 // Lifecycle
-onMounted(() => {
+onMounted(async () => {
   if (authStore.isLoggedIn) {
-    authStore.fetchUserBalance()
+    await authStore.fetchUserBalance()
   }
 })
 </script>
