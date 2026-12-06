@@ -39,12 +39,26 @@
         </select>
       </div>
 
+      <!-- Start now -->
+      <label class="flex items-start gap-3 mb-4 cursor-pointer select-none">
+        <input
+          v-model="startNow"
+          type="checkbox"
+          class="mt-0.5 w-4 h-4 accent-amber-500"
+        />
+        <span>
+          <span class="text-amber-400 text-xs sm:text-sm font-semibold block">Start immediately (LIVE)</span>
+          <span class="text-gray-400 text-[11px]">Matches start LIVE now and users can bet immediately.</span>
+        </span>
+      </label>
+
       <!-- Day of week -->
-      <div class="space-y-2 mb-4">
+      <div class="space-y-2 mb-4" :class="startNow ? 'opacity-50' : ''">
         <label class="text-cyan-400 text-xs sm:text-sm block font-semibold">Day</label>
         <select
           v-model="day"
-          class="w-full bg-slate-900 border border-amber-600/50 rounded-xl text-white text-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          :disabled="startNow"
+          class="w-full bg-slate-900 border border-amber-600/50 rounded-xl text-white text-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:cursor-not-allowed"
         >
           <option value="">Random Day (Auto)</option>
           <option v-for="d in days" :key="d.value" :value="d.value">{{ d.label }}</option>
@@ -99,6 +113,7 @@ const emit = defineEmits(['update:modelValue', 'generated', 'close'])
 const matchCount = ref(5)
 const league = ref('')
 const day = ref('')
+const startNow = ref(false)
 const leagues = LEAGUES
 
 // JS day convention: 0 = Sunday ... 6 = Saturday
@@ -125,7 +140,8 @@ function submit() {
   emit('generated', {
     count: matchCount.value,
     league: league.value || null,
-    day: day.value === '' ? null : day.value
+    day: day.value === '' ? null : day.value,
+    startNow: startNow.value
   })
 }
 </script>

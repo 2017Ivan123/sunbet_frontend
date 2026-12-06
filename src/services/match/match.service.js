@@ -4,11 +4,11 @@ import api from '../api'
 export const matchService = {
   // --- PUBLIC ENDPOINTS ---
   getUpcomingMatches() {
-    return api.get('/match/upcoming')
+    return api.get('/match/upcoming', { timeout: 60000 })
   },
 
   getLiveMatches() {
-    return api.get('/match/live')
+    return api.get('/match/live', { timeout: 60000 })
   },
 
   getFootballApiLiveMatches() {

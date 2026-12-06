@@ -28,6 +28,10 @@ export const useMatchStore = defineStore('match', {
         this.upcomingMatches = upcomingRes.data.data || []
         this.liveMatches = liveRes.data.data || []
 
+        // Onyesha matches mara moja. Football API live inaweza kuwa slow;
+        // isisimamishe UI (ndiyo ilikuwa sababu ya "too long loading").
+        this.loading = false
+
         const footballApiUpcomingMatches = this.upcomingMatches.filter(
           match => match.source === 'FOOTBALL_API'
         )

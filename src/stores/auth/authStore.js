@@ -24,6 +24,7 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: {
       id: null,
+      email: null,
       phone_number: null,
       role: null,
       balance: null,
@@ -111,12 +112,12 @@ export const useAuthStore = defineStore('auth', {
     },
     
     // ============ REGISTER ============
-    async register(phone_number, password, promo_code = null) {
+    async register(email, phone_number, password) {
       this.isLoading = true
       this.error = null
       
       try {
-        const result = await authService.register(phone_number, password, promo_code)
+        const result = await authService.register(email, phone_number, password)
         
         if (result.success) {
           return await this.login(phone_number, password)
@@ -161,6 +162,7 @@ export const useAuthStore = defineStore('auth', {
           
           this.user = {
             id: result.user?.id || decoded?.id || decoded?.userId || decoded?.sub,
+            email: result.user?.email || decoded?.email || null,
             phone_number: result.user?.phone_number || phone_number,
             role: decoded?.role || result.user?.role || 'USER',
             balance: result.user?.balance || 0,
@@ -205,6 +207,7 @@ export const useAuthStore = defineStore('auth', {
     clearAuth() {
       this.user = {
         id: null,
+        email: null,
         phone_number: null,
         role: null,
         balance: null,
@@ -234,6 +237,7 @@ export const useAuthStore = defineStore('auth', {
         if (result.success && result.user) {
           // Update user data from profile
           this.user.id = result.user.id || this.user.id
+          this.user.email = result.user.email || this.user.email
           this.user.phone_number = result.user.phone_number || this.user.phone_number
           
           // ============ UPDATE BALANCE ============
@@ -244,9 +248,12 @@ export const useAuthStore = defineStore('auth', {
           
           this.user.created_at = result.user.created_at || result.user.createdAt || this.user.created_at
           this.user.updated_at = result.user.updated_at || result.user.updatedAt || this.user.updated_at
-          
-          // USIBADILI ROLE - Inatoka kwenye token
-          // this.user.role = result.user.role // ONDOA HII!
+
+          // Sasisha role kutoka DB (authoritative). Hii inahakikisha admin
+          // anatambulika hata kama token ya zamani haikuwa na role.
+          if (result.user.role) {
+            this.user.role = result.user.role
+          }
           
           console.log('✅ Profile fetched successfully')
           console.log('👤 User:', this.user)

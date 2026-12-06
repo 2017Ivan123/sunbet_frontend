@@ -6,12 +6,33 @@
       <p class="text-sm text-gray-500 mt-1">Join 2M+ bettors on SunBet</p>
     </div>
 
-    <form class="space-y-4" @submit.prevent="handleRegister">
+    <form class="space-y-4" autocomplete="off" @submit.prevent="handleRegister">
+      <AppInput
+        v-model="form.email"
+        label="Email Address"
+        placeholder="you@example.com"
+        type="email"
+        name="register-email"
+        autocomplete="off"
+        required
+        hint="Your winning notifications will be sent to this email"
+        :error="errors.email"
+      >
+        <template #icon-left>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path d="M3 7l9 6 9-6"/>
+          </svg>
+        </template>
+      </AppInput>
+
       <AppInput
         v-model="form.phone"
         label="Phone Number"
         placeholder="Enter 9 digit number"
         type="tel"
+        name="register-phone"
+        autocomplete="off"
         required
         :phone="true"
         hint="Enter 9 digits (e.g., 798764567)"
@@ -23,6 +44,8 @@
         label="Password"
         placeholder="Min 4 characters"
         type="password"
+        name="register-password"
+        autocomplete="new-password"
         required
         :error="errors.password"
       >
@@ -47,22 +70,6 @@
           {{ passwordStrength.label }}
         </p>
       </div>
-
-      <AppInput
-        v-model="form.promoCode"
-        label="Promo Code"
-        placeholder="Enter promo code (optional)"
-        hint="Enter promo code if you have one (optional)"
-        :error="errors.promoCode"
-      >
-        <template #icon-left>
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-            <path d="M19 8l3 3-3 3M15 11l3 3-3 3"/>
-          </svg>
-        </template>
-      </AppInput>
 
       <label class="flex items-start gap-3 cursor-pointer group pt-2">
         <div
@@ -130,14 +137,21 @@ const registerError = ref('')
 
 // ---- Form ----
 const form = ref({
+  email: '',
   phone: '',
   password: '',
-  promoCode: '',
   agreed: false,
 })
-const errors = ref({ phone: '', password: '', promoCode: '', agreed: '' })
+const errors = ref({ email: '', phone: '', password: '', agreed: '' })
 
 // ---- Validation Functions ----
+const validateEmail = (email) => {
+  if (!email) return 'Email address is required'
+  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+  if (!pattern.test(String(email).trim())) return 'Enter a valid email address'
+  return null
+}
+
 const validatePhone = (phone) => {
   if (!phone) return 'Phone number is required'
   
@@ -189,9 +203,16 @@ const formatPhoneForAPI = (phone) => {
 
 // ---- HANDLE REGISTER ----
 const handleRegister = async () => {
-  errors.value = { phone: '', password: '', promoCode: '', agreed: '' }
+  errors.value = { email: '', phone: '', password: '', agreed: '' }
   registerError.value = ''
   let valid = true
+
+  // Validate email
+  const emailError = validateEmail(form.value.email)
+  if (emailError) {
+    errors.value.email = emailError
+    valid = false
+  }
 
   // Validate phone (must be 9 digits)
   const phoneError = validatePhone(form.value.phone)
@@ -228,9 +249,9 @@ const handleRegister = async () => {
 
   try {
     const result = await authStore.register(
+      form.value.email.trim().toLowerCase(),
       formattedPhone,  // Send with 255 prefix
-      form.value.password,
-      form.value.promoCode ? form.value.promoCode.trim() : null
+      form.value.password
     )
 
     console.log('📨 Register result:', result)
@@ -253,7 +274,9 @@ const handleRegister = async () => {
       console.log('❌ Registration failed:', result.message)
       registerError.value = result.message || 'Registration failed. Please try again.'
       
-      if (result.message?.toLowerCase().includes('phone') || 
+      if (result.message?.toLowerCase().includes('email')) {
+        errors.value.email = result.message
+      } else if (result.message?.toLowerCase().includes('phone') || 
           result.message?.toLowerCase().includes('exists') ||
           result.message?.toLowerCase().includes('number')) {
         errors.value.phone = result.message

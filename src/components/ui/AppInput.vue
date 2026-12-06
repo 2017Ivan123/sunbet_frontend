@@ -72,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, computed, useId } from 'vue'
+import { ref, computed, useId, useSlots } from 'vue'
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
@@ -95,6 +95,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const inputId = useId()
+const slots = useSlots()
 const focused = ref(false)
 const showPassword = ref(false)
 
@@ -124,15 +125,15 @@ const inputClasses = computed(() => {
   // Add padding for left icon
   if (props.phone) {
     classes.push('pl-[96px]')
-  } else if (props.$slots?.['icon-left']) {
-    classes.push('pl-10')
+  } else if (slots['icon-left']) {
+    classes.push('pl-11')
   } else {
     classes.push('pl-4')
   }
 
   // Add padding for right icon or password toggle
-  if (props.type === 'password' || props.$slots?.['icon-right']) {
-    classes.push('pr-10')
+  if (props.type === 'password' || slots['icon-right']) {
+    classes.push('pr-11')
   } else {
     classes.push('pr-4')
   }

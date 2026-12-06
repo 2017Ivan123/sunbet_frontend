@@ -35,7 +35,11 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const url = String(error.config?.url || '')
+    // Usiruke ukurasa kwa 401 ya login/register — ionyeshe message ya error.
+    const isAuthRequest = /\/auth\/(login|register|refresh|forgot-password|reset-password|change-password)/.test(url)
+
+    if (error.response?.status === 401 && !isAuthRequest) {
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
       window.location.href = '/'

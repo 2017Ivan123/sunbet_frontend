@@ -219,16 +219,27 @@ const handleLogin = async () => {
       router.replace(redirect)
     } else {
       console.log('❌ Login failed:', result.message)
-      loginError.value = result.message || 'Login failed. Please try again.'
-      
-      if (result.message?.toLowerCase().includes('phone') || 
-          result.message?.toLowerCase().includes('number') ||
-          result.message?.toLowerCase().includes('not found')) {
-        errors.value.phone = result.message
-      } else if (result.message?.toLowerCase().includes('password')) {
-        errors.value.password = result.message
+
+      const rawMessage = result.message || ''
+      const lower = rawMessage.toLowerCase()
+
+      // Ujumbe rafiki kwa mtumiaji.
+      if (lower.includes('not exist') || lower.includes('not found')) {
+        loginError.value = 'This phone number is not registered. Please create an account first.'
+        errors.value.phone = loginError.value
+      } else if (lower.includes('invalid') && lower.includes('password')) {
+        loginError.value = 'Incorrect phone number or password. Please try again.'
+        errors.value.password = loginError.value
+      } else if (lower.includes('password')) {
+        loginError.value = rawMessage
+        errors.value.password = rawMessage
+      } else if (lower.includes('phone') || lower.includes('number')) {
+        loginError.value = rawMessage
+        errors.value.phone = rawMessage
+      } else {
+        loginError.value = rawMessage || 'Login failed. Please try again.'
       }
-      
+
       return
     }
   } catch (error) {

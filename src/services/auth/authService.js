@@ -2,7 +2,7 @@
 import api from '../api'
 
 const authService = {
-  async register(phone_number, password, promo_code = null) {
+  async register(email, phone_number, password) {
     try {
       // Clean phone number
       const cleanedPhone = phone_number.replace(/\D/g, '')
@@ -24,9 +24,9 @@ const authService = {
       console.log('📱 Registering with phone:', finalPhone)
       
       const response = await api.post('/auth/register', {
+        email: String(email).trim().toLowerCase(),
         phone_number: finalPhone,
-        password,
-        promo_code: promo_code || null
+        password
       })
       
       console.log('🔍 Register response:', response.data)
