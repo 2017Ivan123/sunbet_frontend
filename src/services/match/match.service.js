@@ -24,11 +24,22 @@ export const matchService = {
   },
 
   // --- ADMIN / MANAGEMENT ENDPOINTS ---
-  
+  getAdminMatches(params = {}) {
+    return api.get('/match/admin/all', { params, timeout: 60000 })
+  },
+
   // Create Match (POST /api/match)
   createMatch(matchData) {
     // matchData = { home_team, away_team, date, time, league, odds }
     return api.post('/match', matchData)
+  },
+
+  updateMatch(id, matchData) {
+    return api.put(`/match/${id}`, matchData)
+  },
+
+  deleteMatch(id) {
+    return api.delete(`/match/${id}`)
   },
 
   createMultipleMatches(matchesData) {

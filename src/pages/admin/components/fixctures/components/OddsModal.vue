@@ -40,9 +40,9 @@ watch(() => props.fixture, (newVal) => {
   if (newVal) {
     const o = newVal.odds?.['1X2'] || newVal.odds || {}
     form.value = {
-      home: o.home || null,
-      draw: o.draw || null,
-      away: o.away || null
+      home: o['1'] ?? o.home ?? null,
+      draw: o['X'] ?? o.draw ?? null,
+      away: o['2'] ?? o.away ?? null
     }
   }
 }, { immediate: true })

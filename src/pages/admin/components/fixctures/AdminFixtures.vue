@@ -145,7 +145,41 @@ import DeleteModal from './components/DeleteModal.vue'
 const matchStore = useMatchStore()
 
 // ── Computed ──────────────────────────────────────────────────────────────
-const allMatches = computed(() => [...matchStore.upcomingMatches, ...matchStore.liveMatches])
+const allMatches = computed(() => {
+  const sourceList = matchStore.adminMatches.length > 0
+    ? matchStore.adminMatches
+    : [...matchStore.upcomingMatches, ...matchStore.liveMatches]
+
+  return sourceList.filter((fixture) => {
+    if (filterStatus.value && fixture.status !== filterStatus.value) {
+      return false
+    }
+    if (filterSport.value) {
+      const league = String(fixture.league || '').toLowerCase()
+      const sport = league.includes('basketball') || league.includes('nba')
+        ? 'basketball'
+        : league.includes('tennis')
+          ? 'tennis'
+          : league.includes('cricket')
+            ? 'cricket'
+            : league.includes('rugby')
+              ? 'rugby'
+              : 'football'
+      if (sport !== filterSport.value) return false
+    }
+    if (searchQuery.value && searchQuery.value.trim()) {
+      const q = searchQuery.value.trim().toLowerCase()
+      const matchesSearch = (
+        String(fixture.home_team || '').toLowerCase().includes(q)
+        || String(fixture.away_team || '').toLowerCase().includes(q)
+        || String(fixture.league || '').toLowerCase().includes(q)
+        || String(fixture.match_code || '').toLowerCase().includes(q)
+      )
+      if (!matchesSearch) return false
+    }
+    return true
+  })
+})
 
 const totalFixtures = computed(() => allMatches.value.length)
 const upcomingCount = computed(() => allMatches.value.filter(f => f.status === 'UPCOMING').length)
@@ -171,14 +205,20 @@ const selectedFixture = ref(null)
 
 // ── Load ───────────────────────────────────────────────────────────────────
 async function loadFixtures() {
-  await matchStore.fetchAllMatches()
+  await Promise.all([
+    matchStore.fetchAdminMatches({
+      status: filterStatus.value || undefined,
+      search: searchQuery.value || undefined
+    }),
+    matchStore.fetchAllMatches({ force: true })
+  ])
 }
 
 async function refreshFixtures() {
   searchQuery.value = ''
   filterSport.value = ''
   filterStatus.value = ''
-  await matchStore.fetchAllMatches()
+  await loadFixtures()
 }
 
 function handleSearch() {
@@ -248,10 +288,67 @@ async function handleSaveFixture(data) {
 function openBulkModal() { showBulkModal.value = true }
 function closeBulkModal() { showBulkModal.value = false }
 
-async function handleBulkCreated() {
-  closeBulkModal()
-  await loadFixtures()
-  alert('Matches created successfully!')
+async function handleBulkCreated(payload) {
+  if (payload?.download) {
+    const csvHeader = 'home_team,away_team,league,date,time,odds_home,odds_draw,odds_away,status\n'
+    const csvSample = 'Arsenal,Chelsea,Premier League,2026-12-10,18:00,2.10,3.30,3.40,UPCOMING\n'
+    const blob = new Blob([csvHeader + csvSample], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', 'fixtures_template.csv')
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    return
+  }
+
+  try {
+    let matchesToCreate = []
+    if (payload?.file) {
+      const text = await payload.file.text()
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      if (lines.length < 2) {
+        alert('CSV file must include a header row and at least one match row.')
+        return
+      }
+      const headers = lines[0].split(',').map(h => h.trim().toLowerCase())
+      matchesToCreate = lines.slice(1).map((line) => {
+        const cols = line.split(',').map(c => c.trim())
+        const row = Object.fromEntries(headers.map((h, i) => [h, cols[i] ?? '']))
+        return {
+          home_team: row.home_team || row.hometeam || row['home team'],
+          away_team: row.away_team || row.awayteam || row['away team'],
+          league: row.league || 'General League',
+          date: row.date,
+          time: row.time,
+          odds: {
+            '1X2': {
+              home: parseFloat(row.odds_home || row.home || 2.0),
+              draw: parseFloat(row.odds_draw || row.draw || 3.2),
+              away: parseFloat(row.odds_away || row.away || 2.8)
+            }
+          },
+          status: row.status || 'UPCOMING'
+        }
+      })
+    } else if (Array.isArray(payload)) {
+      matchesToCreate = payload
+    }
+
+    if (matchesToCreate.length === 0) {
+      alert('No matches to create.')
+      return
+    }
+
+    const result = await matchStore.createMultipleMatches(matchesToCreate)
+    closeBulkModal()
+    await loadFixtures()
+    alert(result?.message || 'Matches created successfully!')
+  } catch (error) {
+    alert(error.response?.data?.message || error.message || 'Failed to bulk create matches')
+  }
 }
 
 // ── Generate ─────────────────────────────────────────────────────────────────

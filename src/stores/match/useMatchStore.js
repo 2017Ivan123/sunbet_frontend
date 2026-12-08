@@ -10,6 +10,8 @@ export const useMatchStore = defineStore('match', {
   state: () => ({
     upcomingMatches: [],
     liveMatches: [],
+    adminMatches: [],
+    adminTotal: 0,
     footballApiMarketsByFixture: {},
     selectedMatch: null,
     loading: false,
@@ -56,7 +58,14 @@ export const useMatchStore = defineStore('match', {
           }
 
           if (liveResult.status === 'fulfilled') {
-            this.liveMatches = liveResult.value.data.data || []
+            const dbLive = liveResult.value.data.data || []
+            const existingApiLive = this.liveMatches.filter(m => m.source === 'FOOTBALL_API')
+            // Keep admin live matches from DB; FOOTBALL_API live matches are refreshed
+            // immediately by fetchFootballApiLiveInBackground() to avoid stale DB flashes.
+            this.liveMatches = [
+              ...dbLive.filter(m => m.source !== 'FOOTBALL_API'),
+              ...existingApiLive
+            ]
           } else {
             console.error('[MATCH STORE] live failed:', liveResult.reason?.message)
             this.liveMatches = this.liveMatches || []
@@ -166,6 +175,23 @@ export const useMatchStore = defineStore('match', {
     },
 
     // --- ADMIN ACTIONS ---
+    async fetchAdminMatches(params = {}) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await matchService.getAdminMatches(params)
+        this.adminMatches = response.data.data || []
+        this.adminTotal = response.data.total ?? this.adminMatches.length
+        return this.adminMatches
+      } catch (err) {
+        this.error = err.response?.data?.message || 'Imeshindikana kuleta mechi za admin'
+        console.error('[MATCH STORE ADMIN ERROR]:', err)
+        throw err
+      } finally {
+        this.loading = false
+      }
+    },
+
     async createMatch(matchData) {
       this.actionLoading = true
       this.error = null
@@ -174,16 +200,46 @@ export const useMatchStore = defineStore('match', {
         const newMatch = response.data.data
 
         if (newMatch.status === 'UPCOMING') {
-          this.upcomingMatches.unshift(newMatch)
-          this.upcomingMatches = [...this.upcomingMatches]
+          this.upcomingMatches = [newMatch, ...this.upcomingMatches]
         } else if (newMatch.status === 'LIVE') {
-          this.liveMatches.unshift(newMatch)
-          this.liveMatches = [...this.liveMatches]
+          this.liveMatches = [newMatch, ...this.liveMatches]
         }
+        this.adminMatches = [newMatch, ...this.adminMatches]
 
         return response.data
       } catch (err) {
         this.error = err.response?.data?.message || 'Imeshindikana kuunda mechi'
+        throw err
+      } finally {
+        this.actionLoading = false
+      }
+    },
+
+    async updateMatch(matchId, matchData) {
+      this.actionLoading = true
+      this.error = null
+      try {
+        const response = await matchService.updateMatch(matchId, matchData)
+        const updatedMatch = response.data.data
+        this._updateLocalMatch(updatedMatch)
+        return response.data
+      } catch (err) {
+        this.error = err.response?.data?.message || 'Imeshindikana kusasisha mechi'
+        throw err
+      } finally {
+        this.actionLoading = false
+      }
+    },
+
+    async deleteMatch(matchId) {
+      this.actionLoading = true
+      this.error = null
+      try {
+        const response = await matchService.deleteMatch(matchId)
+        this._removeLocalMatch(matchId)
+        return response.data
+      } catch (err) {
+        this.error = err.response?.data?.message || 'Imeshindikana kufuta mechi'
         throw err
       } finally {
         this.actionLoading = false
@@ -294,7 +350,7 @@ export const useMatchStore = defineStore('match', {
       this.error = null
       try {
         const response = await matchService.updateMatchStatus(matchId, status)
-        await this.fetchAllMatches()
+        await this.fetchAllMatches({ force: true })
         return response.data
       } catch (err) {
         this.error = err.response?.data?.message || 'Imeshindikana kubadilisha status'
@@ -328,7 +384,7 @@ export const useMatchStore = defineStore('match', {
       })
 
       // ✅ LISTENER KWA MATCH SCORE & MINUTE UPDATE
-      this.socket.on('match_score_update', ({ match_id, current_score, elapsed_minute, markets }) => {
+      this.socket.on('match_score_update', ({ match_id, current_score, elapsed_minute, live_minute, live_status, markets }) => {
         console.log('⚡ Score/Minute Update:', match_id, current_score, elapsed_minute)
         
         // Match ID Comparison kwa kutumia String() kuzuia type mismatch
@@ -339,6 +395,8 @@ export const useMatchStore = defineStore('match', {
             ...this.liveMatches[liveIndex],
             current_score: current_score ? { ...current_score } : this.liveMatches[liveIndex].current_score,
             elapsed_minute: elapsed_minute !== undefined ? elapsed_minute : this.liveMatches[liveIndex].elapsed_minute,
+            live_minute: live_minute !== undefined ? live_minute : this.liveMatches[liveIndex].live_minute,
+            live_status: live_status !== undefined ? live_status : this.liveMatches[liveIndex].live_status,
             markets: Array.isArray(markets) ? markets : this.liveMatches[liveIndex].markets,
             _updatedAt: Date.now()
           }
@@ -353,6 +411,8 @@ export const useMatchStore = defineStore('match', {
               status: 'LIVE',
               current_score: current_score ? { ...current_score } : this.upcomingMatches[upcomingIndex].current_score,
               elapsed_minute: elapsed_minute !== undefined ? elapsed_minute : this.upcomingMatches[upcomingIndex].elapsed_minute,
+              live_minute: live_minute !== undefined ? live_minute : this.upcomingMatches[upcomingIndex].live_minute,
+              live_status: live_status !== undefined ? live_status : this.upcomingMatches[upcomingIndex].live_status,
               markets: Array.isArray(markets) ? markets : this.upcomingMatches[upcomingIndex].markets,
               _updatedAt: Date.now()
             }
@@ -372,10 +432,29 @@ export const useMatchStore = defineStore('match', {
             status: 'LIVE',
             current_score: current_score ? { ...current_score } : this.selectedMatch.current_score,
             elapsed_minute: elapsed_minute !== undefined ? elapsed_minute : this.selectedMatch.elapsed_minute,
+            live_minute: live_minute !== undefined ? live_minute : this.selectedMatch.live_minute,
+            live_status: live_status !== undefined ? live_status : this.selectedMatch.live_status,
             markets: Array.isArray(markets) ? markets : this.selectedMatch.markets,
             _updatedAt: Date.now()
           }
         }
+      })
+
+      this.socket.on('match_created', (newMatch) => {
+        if (!newMatch || !newMatch.id) return
+        if (newMatch.status === 'UPCOMING' && !this.upcomingMatches.some(m => String(m.id) === String(newMatch.id))) {
+          this.upcomingMatches = [newMatch, ...this.upcomingMatches]
+        } else if (newMatch.status === 'LIVE' && !this.liveMatches.some(m => String(m.id) === String(newMatch.id))) {
+          this.liveMatches = [newMatch, ...this.liveMatches]
+        }
+      })
+
+      this.socket.on('matches_updated', () => {
+        this.fetchAllMatches({ force: true })
+      })
+
+      this.socket.on('match_deleted', ({ match_id }) => {
+        if (match_id) this._removeLocalMatch(match_id)
       })
 
       this.socket.on('match_odds_update', ({ match_id, markets }) => {
@@ -526,8 +605,24 @@ export const useMatchStore = defineStore('match', {
         }
       }
 
+      const adminIndex = this.adminMatches.findIndex(m => String(m.id) === String(updatedMatch.id))
+      if (adminIndex !== -1) {
+        this.adminMatches[adminIndex] = { ...this.adminMatches[adminIndex], ...updatedMatch }
+        this.adminMatches = [...this.adminMatches]
+      }
+
       if (this.selectedMatch && String(this.selectedMatch.id) === String(updatedMatch.id)) {
         this.selectedMatch = { ...this.selectedMatch, ...updatedMatch }
+      }
+    },
+
+    _removeLocalMatch(matchId) {
+      const idStr = String(matchId)
+      this.upcomingMatches = this.upcomingMatches.filter(m => String(m.id) !== idStr)
+      this.liveMatches = this.liveMatches.filter(m => String(m.id) !== idStr)
+      this.adminMatches = this.adminMatches.filter(m => String(m.id) !== idStr)
+      if (this.selectedMatch && String(this.selectedMatch.id) === idStr) {
+        this.selectedMatch = null
       }
     }
   }
