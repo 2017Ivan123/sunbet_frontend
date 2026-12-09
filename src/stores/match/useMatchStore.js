@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { matchService } from '../../services/match/match.service'
 import { io } from 'socket.io-client'
 
-const MATCHES_CACHE_TTL_MS = 15000
 let _inFlightFetchAll = null
 let _inFlightFootballApiLive = null
 
@@ -23,42 +22,34 @@ export const useMatchStore = defineStore('match', {
 
   actions: {
     // --- FETCH ACTIONS ---
-    async fetchAllMatches(options = {}) {
-      const { force = false } = options
-      const hasCachedMatches = this.upcomingMatches.length > 0 || this.liveMatches.length > 0
-      const isCacheFresh = hasCachedMatches && (Date.now() - this.lastFetchedAt < MATCHES_CACHE_TTL_MS)
-
-      if (!force && isCacheFresh) {
-        return
-      }
-
+    async fetchAllMatches() {
       if (_inFlightFetchAll) {
         return _inFlightFetchAll
       }
 
+      const hasCachedMatches = this.upcomingMatches.length > 0 || this.liveMatches.length > 0
       if (!hasCachedMatches) {
         this.loading = true
       }
       this.error = null
 
       _inFlightFetchAll = (async () => {
-        try {
-          // Promise.allSettled: endpoint moja ikichelewa/ikifeli, nyingine
-          // isiangushe page yote.
-          const [upcomingResult, liveResult] = await Promise.allSettled([
-            matchService.getUpcomingMatches(),
-            matchService.getLiveMatches()
-          ])
-
-          if (upcomingResult.status === 'fulfilled') {
-            this.upcomingMatches = upcomingResult.value.data.data || []
-          } else {
-            console.error('[MATCH STORE] upcoming failed:', upcomingResult.reason?.message)
+        // Direct API calls. Kila endpoint inasasisha state mara moja inapomaliza,
+        // hivyo live haisubiri upcoming (na kinyume chake).
+        const upcomingPromise = matchService.getUpcomingMatches()
+          .then((res) => {
+            this.upcomingMatches = res.data.data || []
+            console.log('[MATCH STORE] UPCOMING:', this.upcomingMatches.length, this.upcomingMatches)
+          })
+          .catch((err) => {
+            console.error('[MATCH STORE] upcoming failed:', err?.message)
             this.upcomingMatches = this.upcomingMatches || []
-          }
+            throw err
+          })
 
-          if (liveResult.status === 'fulfilled') {
-            const dbLive = liveResult.value.data.data || []
+        const livePromise = matchService.getLiveMatches()
+          .then((res) => {
+            const dbLive = res.data.data || []
             const existingApiLive = this.liveMatches.filter(m => m.source === 'FOOTBALL_API')
             // Keep admin live matches from DB; FOOTBALL_API live matches are refreshed
             // immediately by fetchFootballApiLiveInBackground() to avoid stale DB flashes.
@@ -66,28 +57,29 @@ export const useMatchStore = defineStore('match', {
               ...dbLive.filter(m => m.source !== 'FOOTBALL_API'),
               ...existingApiLive
             ]
-          } else {
-            console.error('[MATCH STORE] live failed:', liveResult.reason?.message)
+            console.log('[MATCH STORE] LIVE:', this.liveMatches.length, this.liveMatches)
+          })
+          .catch((err) => {
+            console.error('[MATCH STORE] live failed:', err?.message)
             this.liveMatches = this.liveMatches || []
-          }
+            throw err
+          })
 
-          if (upcomingResult.status === 'rejected' && liveResult.status === 'rejected') {
-            throw upcomingResult.reason
-          }
-
-          this.lastFetchedAt = Date.now()
-          // Onyesha matches mara moja. Football API live inaendeshwa background
-          // ili isisimamishe UI wala kuchelewesha Promise ya fetchAllMatches.
-          this.loading = false
-          this.fetchFootballApiLiveInBackground()
-        } catch (err) {
-          this.error = err.response?.data?.message || 'Imeshindikana kuleta mechi'
-          console.error('[MATCH STORE ERROR]:', err)
-        } finally {
-          this.loading = false
-          _inFlightFetchAll = null
+        const results = await Promise.allSettled([upcomingPromise, livePromise])
+        if (results.every(result => result.status === 'rejected')) {
+          const reason = results[0].reason
+          this.error = reason?.response?.data?.message || 'Imeshindikana kuleta mechi'
         }
-      })()
+
+        this.lastFetchedAt = Date.now()
+        this.loading = false
+        // Onyesha matches mara moja. Football API live inaendeshwa background
+        // ili isisimamishe UI wala kuchelewesha fetchAllMatches.
+        this.fetchFootballApiLiveInBackground()
+      })().finally(() => {
+        this.loading = false
+        _inFlightFetchAll = null
+      })
 
       return _inFlightFetchAll
     },
@@ -112,6 +104,7 @@ export const useMatchStore = defineStore('match', {
                 : apiMatch
             })
           ]
+          console.log('[MATCH STORE] FOOTBALL_API LIVE:', apiLiveMatches.length, apiLiveMatches)
         })
         .catch((apiError) => {
           console.error('[FOOTBALL API LIVE ERROR]:', apiError)

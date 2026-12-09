@@ -366,14 +366,11 @@ const loadGames = async (force = false) => {
     isLoading.value = true
   }
 
-  try {
-    await matchStore.fetchAllMatches({ force })
-    syncFromStore()
-  } catch (error) {
+  // Direct fetch - watchers zita-update UI mara kila endpoint inapofika.
+  matchStore.fetchAllMatches({ force }).catch((error) => {
     console.error('Error loading games:', error)
-  } finally {
     isLoading.value = false
-  }
+  })
 }
 
 // 🔄 SILENT AUTO-REFRESH: Inarefresh data tu (bila skeleton/loading, page haishake)
@@ -419,12 +416,14 @@ watch(upcomingMatches, (newMatches) => {
   const mapped = newMatches.map(transformMatch)
   allGames.value = mapped
   displayGames.value = selectHomepageUpcomingMatches(mapped)
+  isLoading.value = false
 })
 
 watch(liveMatches, (newLiveMatches) => {
   const mapped = newLiveMatches.map(transformLiveMatch)
   allLiveGames.value = mapped
   liveDisplayGames.value = selectHomepageLiveMatches(mapped)
+  isLoading.value = false
 })
 
 const recentWinners = [

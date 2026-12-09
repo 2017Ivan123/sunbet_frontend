@@ -185,15 +185,11 @@ const loadGames = async () => {
     isLoading.value = true
   }
 
-  try {
-    await matchStore.fetchAllMatches()
-    allGames.value = liveMatches.value.map(transformMatch)
-    updateSportCounts()
-  } catch (error) {
+  // Direct fetch - usisubiri upcoming; watcher ita-update UI mara live inapofika.
+  matchStore.fetchAllMatches().catch((error) => {
     console.error('Error loading live sports games:', error)
-  } finally {
     isLoading.value = false
-  }
+  })
 }
 
 // Update sport counts dynamically
@@ -231,6 +227,7 @@ const filteredGames = computed(() => {
 watch(liveMatches, (newLiveMatches) => {
   allGames.value = newLiveMatches.map(transformMatch)
   updateSportCounts()
+  isLoading.value = false
 })
 
 onMounted(() => {

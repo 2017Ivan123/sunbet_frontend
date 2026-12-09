@@ -1,15 +1,13 @@
 // services/api.js
 import axios from 'axios'
-
+// http://13.140.157.161:5000/api
+// https://vatesbet.com//api/api
 // http://localhost:5000/api
 // https://sunbett.com/api
-// http://77.216.150.186/api
+// http://169.58.130.62/api
 // Create axios instance
-// '/api' = same-origin: nginx ina-proxy /api -> 127.0.0.1:5000/api.
-// Hii inafanya kazi kwa localhost, IP na domain bila kubadilisha code.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
-  timeout: 30000,
+  baseURL: 'https://sunbett.com/api',
   headers: {
     'Content-Type': 'application/json',   
     'Accept': 'application/json',
@@ -35,11 +33,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const url = String(error.config?.url || '')
-    // Usiruke ukurasa kwa 401 ya login/register — ionyeshe message ya error.
-    const isAuthRequest = /\/auth\/(login|register|refresh|forgot-password|reset-password|change-password)/.test(url)
-
-    if (error.response?.status === 401 && !isAuthRequest) {
+    if (error.response?.status === 401) {
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
       window.location.href = '/'

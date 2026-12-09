@@ -182,15 +182,11 @@ const loadGames = async () => {
     isLoading.value = true
   }
 
-  try {
-    await matchStore.fetchAllMatches()
-    allGames.value = upcomingMatches.value.map(transformMatch)
-    updateSportCounts()
-  } catch (error) {
+  // Direct fetch - watcher ita-update UI mara upcoming inapofika.
+  matchStore.fetchAllMatches().catch((error) => {
     console.error('Error loading upcoming sports games:', error)
-  } finally {
     isLoading.value = false
-  }
+  })
 }
 
 // Update sport counts dynamically
@@ -228,6 +224,7 @@ const filteredGames = computed(() => {
 watch(upcomingMatches, (newUpcomingMatches) => {
   allGames.value = newUpcomingMatches.map(transformMatch)
   updateSportCounts()
+  isLoading.value = false
 })
 
 onMounted(() => {

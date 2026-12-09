@@ -130,6 +130,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useMatchStore } from '../../../../stores/match/useMatchStore.js'
+import { matchService } from '../../../../services/match/match.service'
 
 // Components
 import FixturesStats from './components/FixturesStats.vue'
@@ -236,9 +237,21 @@ function resetFilters() {
 }
 
 // ── View ──────────────────────────────────────────────────────────────────
-function openViewModal(fixture) {
+async function openViewModal(fixture) {
   selectedFixture.value = fixture
   showViewModal.value = true
+
+  // Admin list ina-exclude predetermined_script (list nyepesi). Tunafetch details
+  // kamili ili modal ionyeshe final score na half-time/second-half results.
+  try {
+    const response = await matchService.getMatchDetails(fixture.id)
+    const fullFixture = response.data?.data
+    if (fullFixture && selectedFixture.value && String(selectedFixture.value.id) === String(fixture.id)) {
+      selectedFixture.value = { ...fixture, ...fullFixture }
+    }
+  } catch (error) {
+    console.error('Failed to load fixture details:', error)
+  }
 }
 
 function closeViewModal() {
