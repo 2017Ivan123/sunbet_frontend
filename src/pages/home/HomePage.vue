@@ -10,7 +10,7 @@
         <GamesTabs :games="displayGames" />
 
         <!-- No Matches Found -->
-        <div v-if="displayGames.length === 0" class="py-12 text-center bg-white">
+        <div v-if="upcomingLoaded && displayGames.length === 0" class="py-12 text-center bg-white">
           <div class="flex flex-col items-center justify-center gap-4">
             <svg class="w-20 h-20 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -183,6 +183,7 @@ const matchStore = useMatchStore()
 const { upcomingMatches, liveMatches, loading } = storeToRefs(matchStore)
 
 const isLoading = ref(upcomingMatches.value.length === 0 && liveMatches.value.length === 0)
+const upcomingLoaded = ref(upcomingMatches.value.length > 0)
 const allGames = ref([])
 const displayGames = ref([])
 const allLiveGames = ref([])
@@ -416,6 +417,7 @@ watch(upcomingMatches, (newMatches) => {
   const mapped = newMatches.map(transformMatch)
   allGames.value = mapped
   displayGames.value = selectHomepageUpcomingMatches(mapped)
+  upcomingLoaded.value = true
   isLoading.value = false
 })
 
@@ -423,7 +425,6 @@ watch(liveMatches, (newLiveMatches) => {
   const mapped = newLiveMatches.map(transformLiveMatch)
   allLiveGames.value = mapped
   liveDisplayGames.value = selectHomepageLiveMatches(mapped)
-  isLoading.value = false
 })
 
 const recentWinners = [

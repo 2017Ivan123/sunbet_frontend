@@ -43,7 +43,7 @@ export const useMatchStore = defineStore('match', {
           })
           .catch((err) => {
             console.error('[MATCH STORE] upcoming failed:', err?.message)
-            this.upcomingMatches = this.upcomingMatches || []
+            this.upcomingMatches = [...(this.upcomingMatches || [])]
             throw err
           })
 
