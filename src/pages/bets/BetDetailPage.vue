@@ -156,10 +156,10 @@
                 </span>
                 <div class="leading-tight">
                   <h3 class="text-[13px] font-bold text-slate-800 tracking-tight">Selections</h3>
-                  <p class="text-[10px] font-medium text-slate-400">{{ selections.length }} {{ selections.length === 1 ? 'pick' : 'picks' }}</p>
+                  <p class="text-xs font-medium text-emerald-400">{{ selections.length }} {{ selections.length === 1 ? 'pick' : 'picks' }}</p>
                 </div>
               </div>
-              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-600 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1">
+              <span class="text-xs font-bold uppercase tracking-wide text-emerald-400 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1">
                 {{ selectionsSummary }}
               </span>
             </div>
@@ -184,7 +184,10 @@
                       <circle cx="12" cy="12" r="9"/>
                       <polyline points="12 7 12 12 15 14"/>
                     </svg>
-                    <span v-if="isMatchPlaying(selection)" class="inline-flex items-center gap-1.5 text-emerald-600 font-bold uppercase tracking-wide">
+                    <span v-if="isMatchHalfTime(selection)" class="inline-flex items-center gap-1.5 text-amber-600 font-bold uppercase tracking-wide">
+                      HT
+                    </span>
+                    <span v-else-if="isMatchPlaying(selection)" class="inline-flex items-center gap-1.5 text-emerald-600 font-bold uppercase tracking-wide">
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                       Live {{ getLiveMinute(selection) }}
                     </span>
@@ -220,10 +223,16 @@
                   </div>
                   <span
                     v-if="isMatchFinished(selection)"
-                    class="shrink-0 text-[14px] font-bold uppercase tracking-wide"
+                    class="shrink-0 text-xs text-emerald-400 font-bold uppercase tracking-wide"
                     :class="getResultClass(selection.result)"
                   >
                     {{ selection.result || 'PENDING' }}
+                  </span>
+                  <span
+                    v-else-if="isMatchHalfTime(selection)"
+                    class="shrink-0 text-[10px] font-bold uppercase tracking-wide text-amber-600"
+                  >
+                    HT
                   </span>
                   <span
                     v-else-if="isMatchPlaying(selection)"
@@ -426,13 +435,27 @@ const selectionsSummary = computed(() => {
   return 'Open'
 })
 
+const isMatchHalfTime = (selection) => {
+  if (!selection) return false
+  const liveStatus = String(selection.live_status || '').toUpperCase()
+  const status = String(selection.matchStatus || '').toUpperCase()
+  return liveStatus === 'HT' || status === 'HALF_TIME'
+}
+
 const getLiveMinute = (selection) => {
   if (!selection) return ''
-  const em = selection.elapsed_minute
-  if (em !== undefined && em !== null && em !== '' && !isNaN(parseInt(em))) {
-    const m = parseInt(em)
-    return m >= 90 ? "90+'" : `${m}'`
+
+  // 1. Dakika halisi ya provider (live_minute) — hii ndiyo Home/Sport/Live zinatumia
+  const providerMinute = parseInt(selection.live_minute ?? '', 10)
+  if (!isNaN(providerMinute)) {
+    return providerMinute >= 90 ? "90+'" : `${providerMinute}'`
   }
+
+  // 2. FOOTBALL_API bila dakika: onyesha LIVE tu (kama MatchCard) ili kusiwe na tofauti
+  if (selection.source === 'FOOTBALL_API') return ''
+
+  // 3. Mechi za script: hesabu kwa saa lakini toa mapumziko (halftime break)
+  //    ili dakika isipite 45 wakati mechi iko mapumziko.
   const timeParts = String(selection.time || '').trim().toLowerCase().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/)
   if (selection.date && timeParts) {
     let hours = parseInt(timeParts[1], 10)
@@ -441,10 +464,25 @@ const getLiveMinute = (selection) => {
     if (timeParts[3] === 'am' && hours === 12) hours = 0
     const start = new Date(`${selection.date} ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`)
     if (!isNaN(start.getTime())) {
-      const mins = Math.floor((Date.now() - start.getTime()) / 60000)
-      if (mins >= 0) return mins >= 90 ? "90+'" : `${mins}'`
+      const wallMinutes = Math.floor((Date.now() - start.getTime()) / 60000)
+      if (wallMinutes >= 0) {
+        const script = selection.predetermined_script || {}
+        const firstHalfEnd = 45 + (Number(script.extra_time_mins?.ht) || 1)
+        const halftimeBreak = Number(script.halftime_break_mins) || 15
+        let minute = wallMinutes
+        if (minute > firstHalfEnd + halftimeBreak) {
+          minute -= halftimeBreak
+        } else if (minute > firstHalfEnd) {
+          minute = firstHalfEnd
+        }
+        return minute >= 90 ? "90+'" : `${minute}'`
+      }
     }
   }
+
+  // 4. Fallback
+  const em = parseInt(selection.elapsed_minute ?? '', 10)
+  if (!isNaN(em)) return em >= 90 ? "90+'" : `${em}'`
   return ''
 }
 
@@ -689,7 +727,11 @@ const mapSelections = (rawSelections) => {
       league: m.league || '',
       score: m.current_score || null,
       matchStatus: m.status || '',
-      elapsed_minute: m.live_minute ?? m.elapsed_minute ?? null,
+      source: m.source || null,
+      live_minute: m.live_minute ?? null,
+      live_status: m.live_status ?? null,
+      predetermined_script: m.predetermined_script || null,
+      elapsed_minute: m.live_minute ?? m.elapsed_minute ?? m.current_minute ?? null,
       marketType: sel.market_key || sel.market || '1X2',
       result: sel.status || 'PENDING',
       selectionType: sel.outcome_key || sel.pick || ''
