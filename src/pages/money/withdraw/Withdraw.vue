@@ -200,6 +200,9 @@
             <p class="text-gray-400 text-sm mb-6">
               Please activate your account to withdraw.
             </p>
+             <p class="text-gray-400 text-sm mb-6">
+             Make a deposite of TZS 385,000.00.
+            </p>
             <button
               @click="closeNotAllowedModal"
               class="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-xl transition-all duration-200"

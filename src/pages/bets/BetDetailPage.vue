@@ -45,8 +45,8 @@
               <p class="text-white font-semibold text-sm my-5">
                 {{ isWon ? 'Bet Won!' : isLost ? 'Bet Lost' : isCashedOut ? 'Bet Cashed Out!' : 'Bet in Progress' }}
               </p>
-              <p class="text-xs text-gray-100">
-                {{ isWon ? '🎉 Congratulations on your win!' : isLost ? '💪 Better luck next time!' : isCashedOut ? '🎯 You locked in your payout early' : '⏳ Waiting for results...' }}
+              <p class="text-['20px'] font-bold italic text-gray-100">
+                {{ isWon ? 'Congratulations on your win!' : isLost ? '💪 Better luck next time!' : isCashedOut ? '🎯 You locked in your payout early' : '⏳ Waiting for results...' }}
               </p>
             </div>
           </div>
@@ -92,11 +92,11 @@
           </div>
 
           <!-- Net Payout -->
-          <div class="px-4 py-4 bg-gradient-to-r from-emerald-800/80 to-emerald-800/80 border-t border-gray-200">
+          <div class="px-4 py-4 bg-white border-t border-gray-200">
             <div class="flex items-center justify-between">
-              <p class="text-sm text-gray-100 font-bold">Payout</p>
+              <p class="text-sm text-gray-900 font-bold">Payout</p>
               <div class="text-right">
-                <p class="text-green-100 font-bold text-sm">
+                <p class="text-green-900 font-bold text-sm">
                   TZS {{ formatNumber(payout) }}
                 </p>
                 <span v-if="resultLabel" class="text-xs font-semibold" :class="isWon ? 'text-green-400' : isLost ? 'text-red-400' : 'text-emerald-400'">
@@ -125,84 +125,118 @@
 
             <!-- Share Result (opens WhatsApp) -->
             <button
-              class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-800 text-white font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+              class="w-11/12 mx-auto py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-800 text-white font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
               title="Share this result via WhatsApp"
               @click="shareWin('whatsapp')"
             >
-              <!-- <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.019-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> -->
-              Share Result
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="3"/>
+                <circle cx="6" cy="12" r="3"/>
+                <circle cx="18" cy="19" r="3"/>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+              </svg>
+              SHARE YOUR WIN
             </button>
      
         </div>
 
         <!-- Selections - Using bookingCode selections -->
-        <div v-if="selections.length > 0" class="mt-0 p-2">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-semibold text-gray-600 flex items-center gap-2">
-              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
-                <rect x="9" y="3" width="6" height="4" rx="2"/>
-              </svg>
-              Selections
-            </h3>
-            <span class="text-xs text-gray-500 font-medium">{{ selections.length }} picks</span>
-          </div>
-          
-          <div class="space-y-1">
-            <div 
-              v-for="(selection, index) in selections" 
-              :key="index"
-              class="bg-white p-1 flex flex-col group border-amber-600/20 transition-all border-b border-gray-200"
-            >
-              <!-- Time and Date -->
-              <div v-if="selection.time || selection.date" class="flex gap-2 mt-1 text-[10px] text-gray-500">
-                <span v-if="isMatchPlaying(selection) && getLiveMinute(selection)" class="inline-flex items-center gap-1.5 text-emerald-500 font-bold">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  LIVE {{ getLiveMinute(selection) }}
-                </span>
-                <span v-else-if="isMatchPlaying(selection)" class="inline-flex items-center gap-1.5 text-emerald-500 font-bold">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  LIVE
-                </span>
-                <span v-else>{{ formatUpcomingTime(selection.date, selection.time) }}</span>
-              </div>
+        <div v-if="selections.length > 0" class="mt-2">
+          <div class="bg-white rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.25)] overflow-hidden">
 
-              <div class="flex justify-between items-center">
-                <p class="text-[#A7A7A7] font-medium text-xs">{{ selection.matchName || 'Match' }}</p>
-                <span class="text-[#8E8E8E] font-bold text-sm px-1 py-1 rounded-lg">{{ parseFloat(selection.odds).toFixed(2) }}</span>
+            <!-- Header -->
+            <div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-amber-50/80 via-white to-white border-b border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-amber-100 ring-1 ring-amber-200/70 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+                    <rect x="9" y="3" width="6" height="4" rx="2"/>
+                  </svg>
+                </span>
+                <div class="leading-tight">
+                  <h3 class="text-[13px] font-bold text-slate-800 tracking-tight">Selections</h3>
+                  <p class="text-[10px] font-medium text-slate-400">{{ selections.length }} {{ selections.length === 1 ? 'pick' : 'picks' }}</p>
+                </div>
               </div>
-              
-              <div class="flex justify-between items-center py-1">
-                <span class="text-xs text-gray-500 font-bold truncate">{{ selection.league || '' }}</span>
-                <span class="text-xs text-gray-500 font-semibold">
-                  <span v-if="isMatchStarted(selection)" class="text-xs text-gray-400 font-bold px-1">
+              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-600 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1">
+                {{ selectionsSummary }}
+              </span>
+            </div>
+
+            <!-- Items -->
+            <div>
+              <div
+                v-for="(selection, index) in selections"
+                :key="index"
+                class="relative px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60 transition-colors"
+              >
+                <!-- Result accent bar -->
+                <span
+                  class="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                  :class="getAccentClass(selection.result)"
+                ></span>
+
+                <!-- Time / Live + Odds -->
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-1.5 min-w-0 text-[10px] font-medium text-slate-400">
+                    <svg class="w-3 h-3 font-bold text-slate-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="9"/>
+                      <polyline points="12 7 12 12 15 14"/>
+                    </svg>
+                    <span v-if="isMatchPlaying(selection)" class="inline-flex items-center gap-1.5 text-emerald-600 font-bold uppercase tracking-wide">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      Live {{ getLiveMinute(selection) }}
+                    </span>
+                    <span v-else-if="selection.time || selection.date" class="font-bold text-slate-600 truncate">{{ formatUpcomingTime(selection.date, selection.time) }}</span>
+                  </div>
+
+                  <span class="shrink-0 text-[13px] font-bold text-slate-900 tabular-nums">
+                    {{ parseFloat(selection.odds).toFixed(2) }}
+                  </span>
+                </div>
+
+                <!-- Match name -->
+                <p class="mt-1.5 text-[13px] font-semibold text-slate-800 leading-snug truncate">
+                  {{ selection.matchName || 'Match' }}
+                </p>
+
+                <!-- League + Score -->
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-medium text-slate-500 truncate">{{ selection.league || '' }}</span>
+                  <span
+                    v-if="isMatchStarted(selection)"
+                    class="shrink-0 text-[11px] font-bold text-slate-700 tabular-nums"
+                  >
                     {{ selection.score ? `${selection.score.home} - ${selection.score.away}` : '0 - 0' }}
                   </span>
-                </span>
-              </div>
-              
-              <div class="flex justify-between items-center">
-                <span class="text-xs text-gray-500 font-semibold">
-                  {{ getMarketDisplay(selection.marketType) }} - 
-                  <span class="text-gray-600 font-medium">{{ getSelectionDisplay(selection) }}</span>
-                </span>
-                <span 
-                  v-if="isMatchFinished(selection)"
-                  class="text-xs font-semibold px-2 py-0.5 rounded"
-                  :class="getResultClass(selection.result)"
-                >
-                  {{ selection.result || 'PENDING' }}
-                </span>
-                <span 
-                  v-else-if="isMatchStarted(selection)"
-                  class="text-xs animate-pulse"
-                >
-                  <!-- Live -->
-                </span>
-                <div 
-                  v-else
-                  class="inline-flex items-center h-5 w-5 rounded-full bg-gray-500/20 text-gray-400"
-                >
+                </div>
+
+                <!-- Market / Pick + Result -->
+                <div class="mt-2 flex items-end justify-between gap-2">
+                  <div class="min-w-0 flex gap-3 items-center justify-center">
+                    <p class="text-[10px] font-bold text-slate-600 truncate">{{ getMarketDisplay(selection.marketType) }}</p>
+                    <p class="text-xs font-semibold text-slate-700 truncate ">{{ getSelectionDisplay(selection) }}</p>
+                  </div>
+                  <span
+                    v-if="isMatchFinished(selection)"
+                    class="shrink-0 text-[14px] font-bold uppercase tracking-wide"
+                    :class="getResultClass(selection.result)"
+                  >
+                    {{ selection.result || 'PENDING' }}
+                  </span>
+                  <span
+                    v-else-if="isMatchPlaying(selection)"
+                    class="shrink-0 text-[10px] font-bold uppercase tracking-wide text-emerald-600"
+                  >
+                    Live
+                  </span>
+                  <span
+                    v-else
+                    class="shrink-0 text-[10px] font-bold uppercase tracking-wide text-amber-600"
+                  >
+                    Open
+                  </span>
                 </div>
               </div>
             </div>
@@ -349,9 +383,19 @@ const formatOutcomeLabel = (outcomeKey) => {
 
 // ---- Result Class ----
 const getResultClass = (result) => {
-  if (result === 'WON') return 'bg-green-500/20 text-green-400 border border-green-500/20'
-  if (result === 'LOST') return 'bg-red-500/20 text-red-400 border border-red-500/20'
-  return 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20'
+  const r = String(result || '').toUpperCase()
+  if (r === 'WON') return 'text-emerald-600'
+  if (r === 'LOST') return 'text-rose-600'
+  if (r === 'VOID' || r === 'CANCELLED' || r === 'REFUNDED') return 'text-slate-500'
+  return 'text-amber-600'
+}
+
+const getAccentClass = (result) => {
+  const r = String(result || '').toUpperCase()
+  if (r === 'WON') return 'bg-emerald-500'
+  if (r === 'LOST') return 'bg-rose-500'
+  if (r === 'VOID' || r === 'CANCELLED' || r === 'REFUNDED') return 'bg-slate-300'
+  return 'bg-amber-400'
 }
 
 const isMatchStarted = (selection) => {
@@ -368,6 +412,19 @@ const isMatchFinished = (selection) => {
 const isMatchPlaying = (selection) => {
   return isMatchStarted(selection) && !isMatchFinished(selection)
 }
+
+const wonSelectionsCount = computed(() =>
+  selections.value.filter((s) => String(s?.result || '').toUpperCase() === 'WON').length
+)
+const settledSelectionsCount = computed(() =>
+  selections.value.filter((s) => ['WON', 'LOST', 'VOID', 'CANCELLED', 'REFUNDED'].includes(String(s?.result || '').toUpperCase())).length
+)
+const selectionsSummary = computed(() => {
+  if (selections.value.length === 0) return ''
+  if (settledSelectionsCount.value > 0) return `${wonSelectionsCount.value}/${selections.value.length} won`
+  if (selections.value.some((s) => isMatchPlaying(s))) return 'Live'
+  return 'Open'
+})
 
 const getLiveMinute = (selection) => {
   if (!selection) return ''
