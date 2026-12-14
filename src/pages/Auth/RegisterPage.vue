@@ -14,8 +14,7 @@
         type="email"
         name="register-email"
         autocomplete="off"
-        required
-        hint="Your winning notifications will be sent to this email"
+        hint="Optional — your winning notifications can be sent to this email"
         :error="errors.email"
       >
         <template #icon-left>
@@ -146,7 +145,8 @@ const errors = ref({ email: '', phone: '', password: '', agreed: '' })
 
 // ---- Validation Functions ----
 const validateEmail = (email) => {
-  if (!email) return 'Email address is required'
+  // Email ni optional - kama haijawekwa, ni sahihi.
+  if (!email || !String(email).trim()) return null
   const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
   if (!pattern.test(String(email).trim())) return 'Enter a valid email address'
   return null
@@ -249,7 +249,7 @@ const handleRegister = async () => {
 
   try {
     const result = await authStore.register(
-      form.value.email.trim().toLowerCase(),
+      (form.value.email || '').trim().toLowerCase(),
       formattedPhone,  // Send with 255 prefix
       form.value.password
     )

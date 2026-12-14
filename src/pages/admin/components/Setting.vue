@@ -1,4 +1,4 @@
-<!-- Setting.vue - Admin Settings: switch active payment gateway (DaliPay / PalmPesa / Snipe / AnyPay) + edit API keys -->
+<!-- Setting.vue - Admin Settings: switch active payment gateway (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) + edit API keys -->
 <template>
   <div class="space-y-6">
     <!-- Payment Gateway -->
@@ -6,7 +6,7 @@
       <h3 class="text-lg font-bold text-white mb-1">💳 Payment Gateway (Deposit)</h3>
       <p class="text-xs text-gray-500 mb-6">
         Chagua ni provider gani itatumika kwa DEPOSIT za wateja. Wakati moja inasumbua
-        kufanya malipo, badilisha tu kwa nyingine (DaliPay / PalmPesa / Snipe / AnyPay) -
+        kufanya malipo, badilisha tu kwa nyingine (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) -
         wateja wataendelea kuweka pesa bila kukatizwa. (Withdraw haigusiwi.)
       </p>
 
@@ -86,7 +86,7 @@
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">🔑 Provider API Keys</h3>
       <p class="text-xs text-gray-500 mb-6">
-        Badilisha API keys za kila provider (DaliPay / PalmPesa / Snipe / AnyPay) moja kwa moja
+        Badilisha API keys za kila provider (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) moja kwa moja
         kutoka hapa. Zinahifadhiwa kwenye database na kuanza kutumika mara moja - hakuna
         restart ya server inayohitajika. Kwa DaliPay, callbackSecret ni ile
         "callback secret" ya webhook kwenye dashboard yao (inatumika kuthibitisha X-Signature).
@@ -168,6 +168,29 @@
       </div>
     </div>
 
+    <!-- TrivaPesa Reconciliation -->
+    <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
+      <h3 class="text-lg font-bold text-white mb-1">🟠 TrivaPesa Reconciliation</h3>
+      <p class="text-xs text-gray-500 mb-4">
+        Lazimisha server iangalie kila TrivaPesa collection iliyo PENDING
+        (/api/v1/transactions/&#123;reference&#125;) na i-credit yoyote iliyokamilika. Tumia hii ikiwa
+        mteja amemaliza malipo lakini kiwango hakijaongezeka kwenye account.
+      </p>
+      <button
+        @click="runTrivaPesaReconcile"
+        :disabled="trivapesaReconciling"
+        class="px-4 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700"
+      >
+        {{ trivapesaReconciling ? 'Inaangalia...' : '🟠 Reconcile TrivaPesa Deposits' }}
+      </button>
+      <div v-if="trivapesaReconcileResult" class="mt-4 text-xs text-gray-400 leading-relaxed">
+        Pending: <span class="font-bold text-white">{{ trivapesaReconcileResult.pending }}</span> ·
+        Completed: <span class="font-bold text-emerald-400">{{ trivapesaReconcileResult.completed }}</span> ·
+        Failed: <span class="font-bold text-rose-400">{{ trivapesaReconcileResult.failed }}</span> ·
+        Tracked: <span class="font-bold text-gray-200">{{ trivapesaReconcileResult.tracked }}</span>
+      </div>
+    </div>
+
     <!-- DaliPay Reconciliation -->
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">💠 DaliPay Reconciliation</h3>
@@ -227,6 +250,28 @@ const reconcileResult = ref(null)
 const dalipayReconciling = ref(false)
 const dalipayReconcileResult = ref(null)
 
+const trivapesaReconciling = ref(false)
+const trivapesaReconcileResult = ref(null)
+
+const runTrivaPesaReconcile = async () => {
+  if (trivapesaReconciling.value) return
+  trivapesaReconciling.value = true
+  trivapesaReconcileResult.value = null
+  const okConfirm = window.confirm('Lazimisha TrivaPesa reconciliation sasa hapa? Itaangalia transactions zote PENDING na ku-credit zilizomalizika.')
+  if (!okConfirm) {
+    trivapesaReconciling.value = false
+    return
+  }
+  const result = await PaymentGatewayService.reconcileTrivaPesa()
+  trivapesaReconciling.value = false
+  if (result.success && result.data) {
+    trivapesaReconcileResult.value = result.data
+    toast.success('✅ TrivaPesa reconciliation imekamilika', { position: 'bottom-right', timeout: 5000 })
+  } else {
+    toast.error(result.message || 'Imeshindikana ku-reconcile TrivaPesa', { position: 'bottom-right', timeout: 4000 })
+  }
+}
+
 const runDalipayReconcile = async () => {
   if (dalipayReconciling.value) return
   dalipayReconciling.value = true
@@ -268,6 +313,7 @@ const runReconcile = async () => {
 const credentialFields = (gateway) => {
   if (gateway === 'dalipay') return ['publicKey', 'secretKey', 'callbackSecret', 'baseUrl']
   if (gateway === 'palmpesa') return ['apiToken', 'userId', 'baseUrl']
+  if (gateway === 'trivapesa') return ['apiKey', 'webhookSecret', 'baseUrl']
   return ['apiKey', 'baseUrl']
 }
 
@@ -276,6 +322,7 @@ const GATEWAY_META = {
   palmpesa: { icon: '🌴', tagline: 'M-Pesa wall-initiated', fieldsHint: 'apiToken · userId · baseUrl' },
   snipe: { icon: '⚡', tagline: 'Mobile money USSD push', fieldsHint: 'apiKey · baseUrl' },
   anypay: { icon: '🔷', tagline: 'Mobile money wallet pull', fieldsHint: 'apiKey · baseUrl' },
+  trivapesa: { icon: '🟠', tagline: 'Mobile money collections (USSD push)', fieldsHint: 'apiKey · webhookSecret · baseUrl' },
 }
 
 const gatewayMeta = (key) => GATEWAY_META[key] || { icon: '💳', tagline: '', fieldsHint: '' }
@@ -283,6 +330,7 @@ const gatewayMeta = (key) => GATEWAY_META[key] || { icon: '💳', tagline: '', f
 const gatewayDesc = (key) => {
   if (key === 'dalipay') return 'Default. Deposits mpya zitaenda kwa DaliPay (collection + USSD push).'
   if (key === 'anypay') return 'Bofya kuamsha - deposits mpya zitaenda kwa AnyPay.'
+  if (key === 'trivapesa') return 'Bofya kuamsha - deposits mpya zitaenda kwa TrivaPesa (collections/USSD push).'
   if (key === 'snipe') return 'Bofya kuamsha - deposits mpya zitaenda kwa Snipe.'
   return 'Bofya kuamsha - deposits mpya zitaenda kwa PalmPesa.'
 }

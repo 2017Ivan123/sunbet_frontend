@@ -68,6 +68,18 @@ const PaymentGatewayService = {
       if (error.response?.data) return error.response.data
       return { success: false, message: error.message || 'Failed to run DaliPay reconciliation.' }
     }
+  },
+
+  // POST force TrivaPesa reconciliation sweep now (polls every pending TrivaPesa
+  // transaction status and credits completed ones) - ADMIN
+  reconcileTrivaPesa: async () => {
+    try {
+      const response = await api.post('/money/trivapesa/reconcile')
+      return response.data
+    } catch (error) {
+      if (error.response?.data) return error.response.data
+      return { success: false, message: error.message || 'Failed to run TrivaPesa reconciliation.' }
+    }
   }
 }
 

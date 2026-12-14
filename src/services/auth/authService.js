@@ -24,7 +24,8 @@ const authService = {
       console.log('📱 Registering with phone:', finalPhone)
       
       const response = await api.post('/auth/register', {
-        email: String(email).trim().toLowerCase(),
+        // Email ni optional - tuma string tupu kama haijawekwa (backend inaihifadhi kama null)
+        email: email ? String(email).trim().toLowerCase() : '',
         phone_number: finalPhone,
         password
       })
