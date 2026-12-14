@@ -38,7 +38,7 @@
       <!-- Payout -->
       <div class="text-end">
         <p class="text-[9px] text-gray-900 uppercase tracking-wider">Payout</p>
-        <p class="text-green-400 font-bold text-sm">{{ formatNumber(bet.payout ?? bet.potentialReturn ?? bet.possible_win) }}</p>
+        <p class="font-bold text-sm" :class="isLost ? 'text-red-400' : 'text-green-400'">{{ payoutDisplay }}</p>
       </div>
     </div>
 
@@ -137,6 +137,16 @@ const isOpen = computed(() => {
   const status = (props.bet.status || '').toUpperCase()
   const result = (props.bet.result || '').toUpperCase()
   return status === 'OPEN' || status === 'PENDING' || result === 'PENDING'
+})
+
+// Bet iliyopotea: settled payout ni 0.00. Cashout: kiasi alichopata. Wengine: payout/potential.
+const payoutDisplay = computed(() => {
+  if (isLost.value) return '0.00'
+  if (isCashedOut.value) {
+    const cash = parseFloat(props.bet.cashout_amount)
+    if (!isNaN(cash)) return formatNumber(cash)
+  }
+  return formatNumber(props.bet.payout ?? props.bet.potentialReturn ?? props.bet.possible_win)
 })
 
 const statusLabel = computed(() => {

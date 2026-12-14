@@ -6,6 +6,13 @@ import BetService from '../../services/bet/bet.service'
 import { MINIMUM_STAKE } from '../../constants/betting'
 import { useAuthStore } from '../auth/authStore'
 
+const normalizePayout = (bet) => {
+  const result = String(bet?.result || '').toUpperCase()
+  const status = String(bet?.status || '').toUpperCase()
+  if (result === 'LOST' || status === 'LOST') return '0.00'
+  return bet?.payout
+}
+
 export const useBetStore = defineStore('betStore', () => {
   // ============ STATE ============
   const slip = ref([])
@@ -152,7 +159,7 @@ export const useBetStore = defineStore('betStore', () => {
           total_odds: bet.total_odds,
           possible_win: bet.possible_win,
           tax: bet.tax,
-          payout: bet.payout,
+          payout: normalizePayout(bet),
           // ============ IMPORTANT FIX: Map status and result ============
           status: bet.status, // 'PENDING' or 'SETTLED'
           result: bet.result, // 'OPEN', 'WON', 'LOST', 'CANCELLED'
@@ -246,7 +253,7 @@ export const useBetStore = defineStore('betStore', () => {
           total_odds: bet.total_odds,
           possible_win: bet.possible_win,
           tax: bet.tax,
-          payout: bet.payout,
+          payout: normalizePayout(bet),
           status: bet.status, // 'PENDING' or 'SETTLED'
           result: bet.result, // 'OPEN', 'WON', 'LOST', 'CANCELLED'
           cashout_value: bet.cashout_value ?? null,
@@ -289,7 +296,7 @@ export const useBetStore = defineStore('betStore', () => {
           total_odds: bet.total_odds,
           possible_win: bet.possible_win,
           tax: bet.tax,
-          payout: bet.payout,
+          payout: normalizePayout(bet),
           status: bet.status,
           result: bet.result,
           cashout_value: bet.cashout_value ?? null,
@@ -335,7 +342,7 @@ export const useBetStore = defineStore('betStore', () => {
               total_odds: bet.total_odds,
               possible_win: bet.possible_win,
               tax: bet.tax,
-              payout: bet.payout,
+              payout: normalizePayout(bet),
               cashout_amount: bet.cashout_amount ?? null,
               status: bet.status,
               result: bet.result,
