@@ -156,25 +156,13 @@
             </p>
           </div>
 
-          <label class="flex items-start gap-3 cursor-pointer group pt-2">
-            <div
-              class="w-4 h-4 mt-0.5 rounded border flex-shrink-0 flex items-center justify-center transition-all"
-              :class="registerForm.agreed
-                ? 'bg-[#A32D2D] border-[#A32D2D]'
-                : 'border-[#333] group-hover:border-[#A32D2D]/50'"
-              @click="registerForm.agreed = !registerForm.agreed"
-            >
-              <svg v-if="registerForm.agreed" class="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-            </div>
+          <div class="pt-2">
             <span class="text-xs text-gray-500 leading-relaxed">
               I confirm I am 18+ years old and agree to the
               <a href="#" class="text-[#A32D2D] hover:underline">Terms</a> &
               <a href="#" class="text-[#A32D2D] hover:underline">Privacy Policy</a>
             </span>
-          </label>
-          <p v-if="registerErrors.agreed" class="text-xs text-[#EF4444] -mt-2">{{ registerErrors.agreed }}</p>
+          </div>
 
           <!-- Error Message -->
           <div v-if="registerError" class="p-3 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/20 text-[#EF4444] text-sm">
@@ -370,12 +358,6 @@ const handleRegister = async () => {
     valid = false
   } else if (registerForm.value.password.length < 4) {
     registerErrors.value.password = 'Password must be at least 4 characters'
-    valid = false
-  }
-
-  // Validate agreement
-  if (!registerForm.value.agreed) {
-    registerErrors.value.agreed = 'You must agree to the terms and conditions'
     valid = false
   }
 

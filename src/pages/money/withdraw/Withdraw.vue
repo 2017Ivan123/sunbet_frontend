@@ -196,19 +196,25 @@
                 <line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
             </div>
-            <h3 class="text-2xl font-bold text-gray-100 mb-2">Account Activation Required</h3>
+            <h3 class="text-2xl font-bold text-gray-100 mb-2">Your Account is new</h3>
             <p class="text-gray-400 text-sm mb-6">
-              Please activate your account to withdraw.
+              Deposit TSh 385,000 for automatic Withdraw activation
             </p>
-             <p class="text-gray-400 text-sm mb-6">
-             Make a deposite of TZS 385,000.00.
-            </p>
-            <button
-              @click="closeNotAllowedModal"
-              class="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-xl transition-all duration-200"
-            >
-              Close
-            </button>
+             
+            <div class="space-y-3">
+              <button
+                @click="goToDeposit"
+                class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-gray-900 font-semibold rounded-xl transition-all duration-200"
+              >
+                Deposit Now
+              </button>
+              <button
+                @click="closeNotAllowedModal"
+                class="w-full py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-xl transition-all duration-200"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -354,6 +360,11 @@ const closeErrorModal = () => {
 
 const closeNotAllowedModal = () => {
   showNotAllowedModal.value = false
+}
+
+const goToDeposit = () => {
+  showNotAllowedModal.value = false
+  router.push('/deposite')
 }
 
 // Lifecycle
