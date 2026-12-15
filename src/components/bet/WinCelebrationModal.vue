@@ -6,14 +6,12 @@
         <!-- Soft glow backdrop (content behind stays visible) -->
         <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.18),rgba(0,0,0,0.65)_70%)] backdrop-blur-[2px]" @click="dismiss"></div>
 
-        <!-- Confetti layer -->
+        <!-- Confetti layer (horizontal non-stop scroll, group rotates daily) -->
         <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-          <div
-            v-for="(c, i) in confetti"
-            :key="i"
-            class="confetti-piece"
-            :style="confettiStyle(c)"
-          ></div>
+          <template v-for="(c, i) in confetti" :key="`${activeGroupIndex}-${i}`">
+            <span v-if="c.emoji" class="confetti-emoji" :style="confettiStyle(c)">{{ c.emoji }}</span>
+            <div v-else class="confetti-piece" :style="confettiStyle(c)"></div>
+          </template>
         </div>
 
         <!-- Modal Card -->
@@ -106,27 +104,88 @@ onBeforeUnmount(() => {
 })
 
 const dismiss = () => emit('close')
-const colors = ['#fbbf24', '#fde68a', '#10b981', '#f472b6', '#38bdf8', '#fb7185', '#a78bfa']
-const confetti = Array.from({ length: 55 }, (_, i) => ({
-  id: i,
-  left: Math.random() * 100,
-  delay: Math.random() * 0.7,
-  duration: 2.2 + Math.random() * 1.8,
-  color: colors[i % colors.length],
-  size: 6 + Math.random() * 8,
-  rotate: Math.random() * 360,
-  drift: -30 + Math.random() * 60
-}))
+
+// ---- Confetti: groups zinazobadilishana kila siku (group 1 -> 2 -> 3 -> 1...) ----
+// Kila group ina 18 vipande (16-20), vinatembea horizontally non-stop.
+const CONFETTI_GROUP_SIZE = 18
+
+const createRng = (seed) => () => {
+  seed |= 0
+  seed = (seed + 0x6d2b79f5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+const CONFETTI_GROUP_THEMES = [
+  {
+    // Group 1: Golden party
+    seed: 101,
+    colors: ['#fbbf24', '#fde68a', '#f59e0b', '#facc15', '#fffbeb'],
+    emojis: ['🎉', '✨', '🪙', '⭐', '💰'],
+  },
+  {
+    // Group 2: Neon celebration
+    seed: 202,
+    colors: ['#f472b6', '#38bdf8', '#10b981', '#a78bfa', '#fb7185'],
+    emojis: ['🎊', '🎉', '💎', '🌟', '🎈'],
+  },
+  {
+    // Group 3: Emerald fortune
+    seed: 303,
+    colors: ['#34d399', '#fbbf24', '#22d3ee', '#a3e635', '#fde68a'],
+    emojis: ['🍀', '💸', '✨', '🏆', '🪙'],
+  },
+]
+
+const buildConfettiGroup = (theme) => {
+  const rng = createRng(theme.seed)
+  return Array.from({ length: CONFETTI_GROUP_SIZE }, (_, i) => {
+    const isEmoji = rng() < 0.45
+    const duration = 4.5 + rng() * 4.5
+    // Negative delay so pieces are already spread across the screen from frame 0
+    const delay = -(rng() * duration)
+    const size = isEmoji ? 16 + rng() * 16 : 7 + rng() * 10
+    return {
+      id: `${theme.seed}-${i}`,
+      emoji: isEmoji ? theme.emojis[Math.floor(rng() * theme.emojis.length)] : null,
+      color: theme.colors[i % theme.colors.length],
+      top: 4 + rng() * 90,
+      size,
+      ratio: rng() > 0.5 ? 1 : 0.4,
+      duration,
+      delay,
+      driftY: -40 + rng() * 80,
+      rotateEnd: (rng() > 0.5 ? 1 : -1) * (180 + rng() * 360),
+    }
+  })
+}
+
+const CONFETTI_GROUPS = CONFETTI_GROUP_THEMES.map(buildConfettiGroup)
+
+// Chagua group kwa kuzingatia siku (local date) -> inabadilika kila siku, inarudia
+const getDailyGroupIndex = () => {
+  const now = new Date()
+  const dayNumber = Math.floor(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
+  )
+  const len = CONFETTI_GROUPS.length
+  return ((dayNumber % len) + len) % len
+}
+
+const activeGroupIndex = getDailyGroupIndex()
+const confetti = CONFETTI_GROUPS[activeGroupIndex]
 
 const confettiStyle = (c) => ({
-  left: `${c.left}%`,
-  width: `${c.size}px`,
-  height: `${c.size * (Math.random() > 0.5 ? 1 : 0.4)}px`,
-  backgroundColor: c.color,
+  top: `${c.top}%`,
+  width: c.emoji ? undefined : `${c.size}px`,
+  height: c.emoji ? undefined : `${c.size * c.ratio}px`,
+  fontSize: c.emoji ? `${c.size}px` : undefined,
+  backgroundColor: c.emoji ? undefined : c.color,
   animationDelay: `${c.delay}s`,
   animationDuration: `${c.duration}s`,
-  '--drift': `${c.drift}px`,
-  '--rotate-end': `${c.rotate + (Math.random() > 0.5 ? 360 : -360)}deg`
+  '--drift-y': `${c.driftY}px`,
+  '--rotate-end': `${c.rotateEnd}deg`,
 })
 </script>
 
@@ -171,17 +230,36 @@ const confettiStyle = (c) => ({
   50% { transform: scale(1.1) rotate(20deg); opacity: 1; }
 }
 
-/* Confetti */
-.confetti-piece {
+/* Confetti: horizontal auto-scroll non-stop */
+.confetti-piece,
+.confetti-emoji {
   position: absolute;
-  top: -20px;
-  border-radius: 2px;
-  animation-name: confetti-fall;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  animation-name: confetti-scroll;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  pointer-events: none;
+  user-select: none;
 }
-@keyframes confetti-fall {
-  0% { transform: translateY(-5vh) translateX(0) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(105vh) translateX(var(--drift)) rotate(var(--rotate-end)); opacity: 0.6; }
+.confetti-piece {
+  border-radius: 2px;
+}
+.confetti-emoji {
+  line-height: 1;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.35));
+}
+@keyframes confetti-scroll {
+  0% {
+    transform: translateX(-15vw) translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  6% { opacity: 1; }
+  94% { opacity: 1; }
+  100% {
+    transform: translateX(112vw) translateY(var(--drift-y)) rotate(var(--rotate-end));
+    opacity: 0;
+  }
 }
 </style>

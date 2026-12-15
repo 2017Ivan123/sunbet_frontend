@@ -1,13 +1,62 @@
-<!-- Setting.vue - Admin Settings: switch active payment gateway (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) + edit API keys -->
+<!-- Setting.vue - Admin Settings: minimum deposit, active payment gateway + provider API keys -->
 <template>
   <div class="space-y-6">
+    <!-- Minimum Deposit -->
+    <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
+      <h3 class="text-lg font-bold text-white mb-1">💰 Minimum Deposit</h3>
+      <p class="text-xs text-gray-500 mb-6">
+        Set the minimum deposit amount allowed across the whole system.
+        The customer deposit page and server-side validation use this value immediately.
+      </p>
+
+      <div v-if="minDepositLoading" class="py-6 text-center text-gray-500 text-sm">Loading minimum deposit...</div>
+
+      <template v-else>
+        <div class="mb-5 px-4 py-3 rounded-xl bg-[#0D0D0D] border border-[#2A2A2A] flex items-center justify-between flex-wrap gap-2">
+          <span class="text-sm text-gray-300">
+            Current minimum deposit:
+            <span class="font-bold text-white">TSh {{ formatMoney(currentMinDeposit) }}</span>
+          </span>
+          <button
+            @click="loadMinDeposit(false)"
+            class="text-xs text-rose-400 hover:text-rose-300 font-semibold"
+          >
+            🔄 Refresh
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+          <div class="flex-1">
+            <label class="block text-[11px] text-gray-400 uppercase tracking-wide font-semibold mb-1.5">
+              Minimum Deposit (TSh)
+            </label>
+            <input
+              v-model.number="minDepositInput"
+              type="number"
+              min="1"
+              step="100"
+              placeholder="e.g. 78000"
+              class="w-full bg-[#0D0D0D] border border-[#2A2A2A] rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-rose-500/60 transition-all"
+            />
+          </div>
+          <button
+            @click="saveMinDeposit"
+            :disabled="savingMinDeposit"
+            class="px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-rose-500 to-rose-600 text-white hover:from-rose-600 hover:to-rose-700"
+          >
+            {{ savingMinDeposit ? 'Saving...' : '💾 Save Minimum Deposit' }}
+          </button>
+        </div>
+      </template>
+    </div>
+
     <!-- Payment Gateway -->
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">💳 Payment Gateway (Deposit)</h3>
       <p class="text-xs text-gray-500 mb-6">
-        Chagua ni provider gani itatumika kwa DEPOSIT za wateja. Wakati moja inasumbua
-        kufanya malipo, badilisha tu kwa nyingine (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) -
-        wateja wataendelea kuweka pesa bila kukatizwa. (Withdraw haigusiwi.)
+        Choose which provider is used for customer DEPOSITS. When one provider is having
+        issues, switch to another (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) -
+        customers can keep depositing without interruption. (Withdraw is not affected.)
       </p>
 
       <div v-if="loading" class="py-10 text-center text-gray-500 text-sm">Loading gateway...</div>
@@ -21,12 +70,12 @@
               <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
             </span>
             <span class="text-sm text-gray-300">
-              Sasa inatumika:
+              Currently active:
               <span class="font-bold text-white uppercase">{{ activeName }}</span>
             </span>
           </div>
           <button
-            @click="loadGateway"
+            @click="loadGateway(false)"
             class="text-xs text-rose-400 hover:text-rose-300 font-semibold"
           >
             🔄 Refresh
@@ -75,7 +124,7 @@
                 ? 'bg-emerald-600/30 text-emerald-300'
                 : 'bg-gradient-to-r from-rose-500 to-rose-600 text-white hover:from-rose-600 hover:to-rose-700'"
             >
-              {{ p.key === active ? '✓ Inatumika' : (switching ? 'Switching...' : 'Wezesha ' + p.name) }}
+              {{ p.key === active ? '✓ Active' : (switching ? 'Switching...' : 'Enable ' + p.name) }}
             </button>
           </div>
         </div>
@@ -86,10 +135,10 @@
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">🔑 Provider API Keys</h3>
       <p class="text-xs text-gray-500 mb-6">
-        Badilisha API keys za kila provider (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) moja kwa moja
-        kutoka hapa. Zinahifadhiwa kwenye database na kuanza kutumika mara moja - hakuna
-        restart ya server inayohitajika. Kwa DaliPay, callbackSecret ni ile
-        "callback secret" ya webhook kwenye dashboard yao (inatumika kuthibitisha X-Signature).
+        Update each provider's API keys (DaliPay / PalmPesa / Snipe / AnyPay / TrivaPesa) directly
+        from here. They are saved to the database and take effect immediately - no server
+        restart required. For DaliPay, callbackSecret is the "callback secret" from their
+        dashboard webhook settings (used to verify X-Signature).
       </p>
 
       <div v-if="keysLoading" class="py-10 text-center text-gray-500 text-sm">Loading API keys...</div>
@@ -124,7 +173,7 @@
                 autocapitalize="off"
                 autocomplete="off"
                 class="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-rose-500/60 transition-all"
-                :placeholder="'Weka ' + field"
+                :placeholder="'Enter ' + field"
               />
             </div>
           </div>
@@ -149,16 +198,16 @@
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">🔁 AnyPay Reconciliation</h3>
       <p class="text-xs text-gray-500 mb-4">
-        Lazimisha server iangalie kila AnyPay deposit iliyo PENDING kwenye AnyPay
-        (check-order-status) na i-credit yoyote iliyokamilika. Tumia hii ikiwa mteja
-        amemaliza malipo lakini kiwango hakijaongezeka kwenye account.
+        Force the server to check every PENDING AnyPay deposit with AnyPay
+        (check-order-status) and credit any that have completed. Use this if a customer
+        completed payment but their balance was not increased.
       </p>
       <button
         @click="runReconcile"
         :disabled="reconciling"
         class="px-4 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-sky-500 to-sky-600 text-white hover:from-sky-600 hover:to-sky-700"
       >
-        {{ reconciling ? 'Inaangalia...' : '💠 Reconcile AnyPay Deposits' }}
+        {{ reconciling ? 'Checking...' : '💠 Reconcile AnyPay Deposits' }}
       </button>
       <div v-if="reconcileResult" class="mt-4 text-xs text-gray-400 leading-relaxed">
         Pending: <span class="font-bold text-white">{{ reconcileResult.pending }}</span> ·
@@ -172,16 +221,16 @@
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">🟠 TrivaPesa Reconciliation</h3>
       <p class="text-xs text-gray-500 mb-4">
-        Lazimisha server iangalie kila TrivaPesa collection iliyo PENDING
-        (/api/v1/transactions/&#123;reference&#125;) na i-credit yoyote iliyokamilika. Tumia hii ikiwa
-        mteja amemaliza malipo lakini kiwango hakijaongezeka kwenye account.
+        Force the server to check every PENDING TrivaPesa collection
+        (/api/v1/transactions/&#123;reference&#125;) and credit any that have completed. Use this if a
+        customer completed payment but their balance was not increased.
       </p>
       <button
         @click="runTrivaPesaReconcile"
         :disabled="trivapesaReconciling"
         class="px-4 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700"
       >
-        {{ trivapesaReconciling ? 'Inaangalia...' : '🟠 Reconcile TrivaPesa Deposits' }}
+        {{ trivapesaReconciling ? 'Checking...' : '🟠 Reconcile TrivaPesa Deposits' }}
       </button>
       <div v-if="trivapesaReconcileResult" class="mt-4 text-xs text-gray-400 leading-relaxed">
         Pending: <span class="font-bold text-white">{{ trivapesaReconcileResult.pending }}</span> ·
@@ -195,16 +244,16 @@
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
       <h3 class="text-lg font-bold text-white mb-1">💠 DaliPay Reconciliation</h3>
       <p class="text-xs text-gray-500 mb-4">
-        Lazimisha server iangalie kila DaliPay collection iliyo PENDING
-        (/collections/{uuid}/status) na i-credit yoyote iliyokamilika. Tumia hii ikiwa
-        mteja amemaliza malipo lakini kiwango hakijaongezeka kwenye account.
+        Force the server to check every PENDING DaliPay collection
+        (/collections/{uuid}/status) and credit any that have completed. Use this if a
+        customer completed payment but their balance was not increased.
       </p>
       <button
         @click="runDalipayReconcile"
         :disabled="dalipayReconciling"
         class="px-4 py-2.5 rounded-lg text-sm font-bold transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700"
       >
-        {{ dalipayReconciling ? 'Inaangalia...' : '💠 Reconcile DaliPay Deposits' }}
+        {{ dalipayReconciling ? 'Checking...' : '💠 Reconcile DaliPay Deposits' }}
       </button>
       <div v-if="dalipayReconcileResult" class="mt-4 text-xs text-gray-400 leading-relaxed">
         Pending: <span class="font-bold text-white">{{ dalipayReconcileResult.pending }}</span> ·
@@ -216,15 +265,53 @@
 
     <!-- Note -->
     <div class="bg-[#1A1A1A] rounded-2xl border border-[#2A2A2A] p-6">
-      <h4 class="text-sm font-bold text-white mb-2">ℹ️ Jinsi inavyofanya kazi</h4>
+      <h4 class="text-sm font-bold text-white mb-2">ℹ️ How it works</h4>
       <ul class="text-xs text-gray-500 space-y-1.5 list-disc list-inside">
-        <li>Mabadiliko yanaanza kutumika mara moja - hakuna restart ya server inayohitajika.</li>
-        <li>Deposits zilizoanza na provider ya zamani zinaendelea kufuatiliwa hadi kukamilika.</li>
-        <li>Server inapowaka upya, deposit gateway hurudi kwenye <b>DaliPay</b> (default).</li>
-        <li>API keys zina-edit kwenye tovuti, zinawekwa kwenye database si hardcoded.</li>
-        <li>Ukipata shida na moja, geuza tu na nyingine - sawa vitu vingine havibadiliki.</li>
+        <li>Changes take effect immediately - no server restart required.</li>
+        <li>Deposits started with the previous provider continue to be tracked until completion.</li>
+        <li>When the server restarts, the deposit gateway reverts to <b>TrivaPesa</b> (default).</li>
+        <li>API keys are edited on the site and stored in the database, not hardcoded.</li>
+        <li>If one provider has issues, simply switch to another - nothing else changes.</li>
       </ul>
     </div>
+
+    <!-- Confirm Dialog Modal -->
+    <Teleport to="body">
+      <div
+        v-if="confirmDialog.open"
+        class="fixed inset-0 z-[100] flex items-center justify-center px-4"
+      >
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="closeConfirm"></div>
+        <div class="relative w-full max-w-md rounded-2xl bg-[#1A1A1A] border border-[#2A2A2A] p-6 shadow-2xl">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-500/15 flex items-center justify-center flex-shrink-0">
+              <span class="text-lg">{{ confirmDialog.icon }}</span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-base font-bold text-white">{{ confirmDialog.title }}</h3>
+              <p class="text-sm text-gray-400 mt-2">{{ confirmDialog.message }}</p>
+              <p v-if="confirmDialog.note" class="text-xs text-gray-500 mt-1">
+                {{ confirmDialog.note }}
+              </p>
+            </div>
+          </div>
+          <div class="flex gap-3 mt-6">
+            <button
+              @click="closeConfirm"
+              class="flex-1 py-2.5 rounded-lg text-sm font-bold bg-[#2A2A2A] text-gray-300 hover:bg-[#333] transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              @click="runConfirm"
+              class="flex-1 py-2.5 rounded-lg text-sm font-bold bg-gradient-to-r from-rose-500 to-rose-600 text-white hover:from-rose-600 hover:to-rose-700 transition-all"
+            >
+              {{ confirmDialog.confirmLabel }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -232,9 +319,95 @@
 import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'vue-toastification'
 import PaymentGatewayService from '../../../services/paymentGateway/paymentGateway.service'
+import SettingsService from '../../../services/settings/settings.service'
 
 const toast = useToast()
 
+// ── Confirm dialog (replaces browser confirm/alert) ───────────────────────
+const confirmDialog = ref({
+  open: false,
+  title: '',
+  message: '',
+  note: '',
+  icon: '⚠️',
+  confirmLabel: 'Confirm',
+  onConfirm: null,
+})
+
+const openConfirm = ({ title, message, note = '', icon = '⚠️', confirmLabel = 'Confirm', onConfirm }) => {
+  confirmDialog.value = { open: true, title, message, note, icon, confirmLabel, onConfirm }
+}
+
+const closeConfirm = () => {
+  confirmDialog.value.open = false
+}
+
+const runConfirm = async () => {
+  const action = confirmDialog.value.onConfirm
+  confirmDialog.value.open = false
+  if (typeof action === 'function') await action()
+}
+
+// ── Minimum deposit ───────────────────────────────────────────────────────
+const minDepositLoading = ref(false)
+const savingMinDeposit = ref(false)
+const currentMinDeposit = ref(0)
+const minDepositInput = ref(null)
+
+const formatMoney = (n) => {
+  const num = Number(n)
+  return new Intl.NumberFormat('en-TZ', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(num) ? num : 0)
+}
+
+const loadMinDeposit = async (silent = true) => {
+  if (!silent) minDepositLoading.value = true
+  const result = await SettingsService.getMinimumDeposit()
+  if (result.success && result.data) {
+    const value = Number(result.data.minimum_deposit) || 0
+    currentMinDeposit.value = value
+    minDepositInput.value = value
+  } else if (!silent) {
+    toast.error(result.message || 'Failed to load minimum deposit', { position: 'bottom-right', timeout: 4000 })
+  }
+  minDepositLoading.value = false
+}
+
+const performSaveMinDeposit = async (value) => {
+  savingMinDeposit.value = true
+  const result = await SettingsService.updateMinimumDeposit(value)
+  savingMinDeposit.value = false
+
+  if (result.success && result.data) {
+    const saved = Number(result.data.minimum_deposit) || value
+    currentMinDeposit.value = saved
+    minDepositInput.value = saved
+    toast.success(`✅ Minimum deposit updated to TSh ${formatMoney(saved)}`, { position: 'bottom-right', timeout: 5000 })
+  } else {
+    toast.error(result.message || 'Failed to update minimum deposit', { position: 'bottom-right', timeout: 4000 })
+  }
+}
+
+const saveMinDeposit = () => {
+  if (savingMinDeposit.value) return
+  const value = Number(minDepositInput.value)
+  if (!Number.isFinite(value) || value <= 0) {
+    toast.error('Minimum deposit must be a number greater than 0', { position: 'bottom-right', timeout: 4000 })
+    return
+  }
+  openConfirm({
+    icon: '💰',
+    title: 'Update Minimum Deposit',
+    message: `Set the system minimum deposit to TSh ${formatMoney(value)}?`,
+    note: 'This will apply immediately to all new deposits.',
+    confirmLabel: 'Confirm',
+    onConfirm: () => performSaveMinDeposit(value),
+  })
+}
+
+// ── Payment gateway ───────────────────────────────────────────────────────
 const loading = ref(false)
 const switching = ref(false)
 const active = ref('')
@@ -253,61 +426,76 @@ const dalipayReconcileResult = ref(null)
 const trivapesaReconciling = ref(false)
 const trivapesaReconcileResult = ref(null)
 
-const runTrivaPesaReconcile = async () => {
-  if (trivapesaReconciling.value) return
+const performTrivaPesaReconcile = async () => {
   trivapesaReconciling.value = true
   trivapesaReconcileResult.value = null
-  const okConfirm = window.confirm('Lazimisha TrivaPesa reconciliation sasa hapa? Itaangalia transactions zote PENDING na ku-credit zilizomalizika.')
-  if (!okConfirm) {
-    trivapesaReconciling.value = false
-    return
-  }
   const result = await PaymentGatewayService.reconcileTrivaPesa()
   trivapesaReconciling.value = false
   if (result.success && result.data) {
     trivapesaReconcileResult.value = result.data
-    toast.success('✅ TrivaPesa reconciliation imekamilika', { position: 'bottom-right', timeout: 5000 })
+    toast.success('✅ TrivaPesa reconciliation completed', { position: 'bottom-right', timeout: 5000 })
   } else {
-    toast.error(result.message || 'Imeshindikana ku-reconcile TrivaPesa', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to reconcile TrivaPesa', { position: 'bottom-right', timeout: 4000 })
   }
 }
 
-const runDalipayReconcile = async () => {
-  if (dalipayReconciling.value) return
+const runTrivaPesaReconcile = () => {
+  if (trivapesaReconciling.value) return
+  openConfirm({
+    icon: '🟠',
+    title: 'Run TrivaPesa Reconciliation',
+    message: 'Force TrivaPesa reconciliation now? It will check all PENDING transactions and credit completed ones.',
+    confirmLabel: 'Run Now',
+    onConfirm: performTrivaPesaReconcile,
+  })
+}
+
+const performDalipayReconcile = async () => {
   dalipayReconciling.value = true
   dalipayReconcileResult.value = null
-  const okConfirm = window.confirm('Lazimisha DaliPay reconciliation sasa hapa? Itaangalia collections zote PENDING na ku-credit zilizomalizika.')
-  if (!okConfirm) {
-    dalipayReconciling.value = false
-    return
-  }
   const result = await PaymentGatewayService.reconcileDalipay()
   dalipayReconciling.value = false
   if (result.success && result.data) {
     dalipayReconcileResult.value = result.data
-    toast.success('✅ DaliPay reconciliation imekamilika', { position: 'bottom-right', timeout: 5000 })
+    toast.success('✅ DaliPay reconciliation completed', { position: 'bottom-right', timeout: 5000 })
   } else {
-    toast.error(result.message || 'Imeshindikana ku-reconcile DaliPay', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to reconcile DaliPay', { position: 'bottom-right', timeout: 4000 })
   }
 }
 
-const runReconcile = async () => {
-  if (reconciling.value) return
+const runDalipayReconcile = () => {
+  if (dalipayReconciling.value) return
+  openConfirm({
+    icon: '💠',
+    title: 'Run DaliPay Reconciliation',
+    message: 'Force DaliPay reconciliation now? It will check all PENDING collections and credit completed ones.',
+    confirmLabel: 'Run Now',
+    onConfirm: performDalipayReconcile,
+  })
+}
+
+const performReconcile = async () => {
   reconciling.value = true
   reconcileResult.value = null
-  const okConfirm = window.confirm('Lazimisha AnyPay reconciliation sasa hapa? Itaangalia deposits zote PENDING na ku-credit zilizomalizika.')
-  if (!okConfirm) {
-    reconciling.value = false
-    return
-  }
   const result = await PaymentGatewayService.reconcileAnyPay()
   reconciling.value = false
   if (result.success && result.data) {
     reconcileResult.value = result.data
-    toast.success('✅ AnyPay reconciliation imekamilika', { position: 'bottom-right', timeout: 5000 })
+    toast.success('✅ AnyPay reconciliation completed', { position: 'bottom-right', timeout: 5000 })
   } else {
-    toast.error(result.message || 'Imeshindikana ku-reconcile AnyPay', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to reconcile AnyPay', { position: 'bottom-right', timeout: 4000 })
   }
+}
+
+const runReconcile = () => {
+  if (reconciling.value) return
+  openConfirm({
+    icon: '🔁',
+    title: 'Run AnyPay Reconciliation',
+    message: 'Force AnyPay reconciliation now? It will check all PENDING deposits and credit completed ones.',
+    confirmLabel: 'Run Now',
+    onConfirm: performReconcile,
+  })
 }
 
 const credentialFields = (gateway) => {
@@ -328,11 +516,11 @@ const GATEWAY_META = {
 const gatewayMeta = (key) => GATEWAY_META[key] || { icon: '💳', tagline: '', fieldsHint: '' }
 
 const gatewayDesc = (key) => {
-  if (key === 'dalipay') return 'Default. Deposits mpya zitaenda kwa DaliPay (collection + USSD push).'
-  if (key === 'anypay') return 'Bofya kuamsha - deposits mpya zitaenda kwa AnyPay.'
-  if (key === 'trivapesa') return 'Bofya kuamsha - deposits mpya zitaenda kwa TrivaPesa (collections/USSD push).'
-  if (key === 'snipe') return 'Bofya kuamsha - deposits mpya zitaenda kwa Snipe.'
-  return 'Bofya kuamsha - deposits mpya zitaenda kwa PalmPesa.'
+  if (key === 'trivapesa') return 'Default. New deposits will go through TrivaPesa (collections/USSD push).'
+  if (key === 'dalipay') return 'Click to enable - new deposits will go through DaliPay (collection + USSD push).'
+  if (key === 'anypay') return 'Click to enable - new deposits will go through AnyPay.'
+  if (key === 'snipe') return 'Click to enable - new deposits will go through Snipe.'
+  return 'Click to enable - new deposits will go through PalmPesa.'
 }
 
 const providerName = (key) => {
@@ -352,29 +540,37 @@ const loadGateway = async (silent = true) => {
     active.value = result.data.active || ''
     providers.value = result.data.providers || []
   } else if (!silent) {
-    toast.error(result.message || 'Imeshindikana kuleta gateway', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to load gateway', { position: 'bottom-right', timeout: 4000 })
   }
   loading.value = false
 }
 
-const switchGateway = async (key) => {
-  if (switching.value || key === active.value) return
-
-  const currentName = providers.value.find((x) => x.key === active.value)?.name || active.value
-  const nextName = providers.value.find((x) => x.key === key)?.name || key
-  const okConfirm = window.confirm(`Badilisha deposit gateway kutoka ${currentName} kwenda ${nextName}?`)
-  if (!okConfirm) return
-
+const performSwitchGateway = async (key, nextName) => {
   switching.value = true
   const result = await PaymentGatewayService.setGateway(key)
   switching.value = false
 
   if (result.success) {
     active.value = result.data?.active || key
-    toast.success(`✅ Deposit gateway imebadilika kuwa ${nextName.toUpperCase()}`, { position: 'bottom-right', timeout: 5000 })
+    toast.success(`✅ Deposit gateway switched to ${nextName.toUpperCase()}`, { position: 'bottom-right', timeout: 5000 })
   } else {
-    toast.error(result.message || 'Imeshindikana kubadilisha gateway', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to switch gateway', { position: 'bottom-right', timeout: 4000 })
   }
+}
+
+const switchGateway = (key) => {
+  if (switching.value || key === active.value) return
+
+  const currentName = providers.value.find((x) => x.key === active.value)?.name || active.value
+  const nextName = providers.value.find((x) => x.key === key)?.name || key
+  openConfirm({
+    icon: '💳',
+    title: 'Switch Payment Gateway',
+    message: `Switch the deposit gateway from ${currentName} to ${nextName}?`,
+    note: 'New deposits will use the new provider immediately.',
+    confirmLabel: 'Switch',
+    onConfirm: () => performSwitchGateway(key, nextName),
+  })
 }
 
 const initKeysForm = (providersData) => {
@@ -394,32 +590,41 @@ const loadKeys = async (silent = true) => {
   if (result.success && result.data) {
     keysForm.value = initKeysForm(result.data.providers)
   } else if (!silent) {
-    toast.error(result.message || 'Imeshindikana kuleta API keys', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to load API keys', { position: 'bottom-right', timeout: 4000 })
   }
   keysLoading.value = false
 }
 
-const saveKeys = async (key) => {
-  if (savingKey.value || !key) return
-
+const performSaveKeys = async (key, nextName) => {
   const form = keysForm.value[key] || {}
-  const nextName = providerName(key)
-  const okConfirm = window.confirm(`Sasisha API keys za ${nextName}?`)
-  if (!okConfirm) return
-
   savingKey.value = key
   const result = await PaymentGatewayService.updateKeys(key, form)
   savingKey.value = ''
 
   if (result.success) {
     keysForm.value = initKeysForm(result.data?.providers)
-    toast.success(`✅ API keys za ${nextName} zimesasishwa`, { position: 'bottom-right', timeout: 5000 })
+    toast.success(`✅ ${nextName} API keys updated`, { position: 'bottom-right', timeout: 5000 })
   } else {
-    toast.error(result.message || 'Imeshindikana kusasisha API keys', { position: 'bottom-right', timeout: 4000 })
+    toast.error(result.message || 'Failed to update API keys', { position: 'bottom-right', timeout: 4000 })
   }
 }
 
+const saveKeys = (key) => {
+  if (savingKey.value || !key) return
+
+  const nextName = providerName(key)
+  openConfirm({
+    icon: '🔑',
+    title: 'Update API Keys',
+    message: `Update ${nextName} API keys?`,
+    note: 'New requests will use the updated keys immediately.',
+    confirmLabel: 'Update',
+    onConfirm: () => performSaveKeys(key, nextName),
+  })
+}
+
 onMounted(() => {
+  loadMinDeposit(false)
   loadGateway(false)
   loadKeys(false)
 })

@@ -181,12 +181,22 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../../stores/auth/authStore'
 import DepositService from '../../../services/deposit/deposit.service'
+import SettingsService from '../../../services/settings/settings.service'
 
 const router = useRouter()
 const authStore = useAuthStore()
 
-// CONFIG
-const MINIMUM_DEPOSIT = 78000
+// CONFIG (default; inasasishwa kutoka system settings zilizowekwa na admin)
+const DEFAULT_MINIMUM_DEPOSIT = 78000
+const MINIMUM_DEPOSIT = ref(DEFAULT_MINIMUM_DEPOSIT)
+
+const loadMinimumDeposit = async () => {
+  const result = await SettingsService.getMinimumDeposit()
+  const value = Number(result?.data?.minimum_deposit)
+  if (result?.success && Number.isFinite(value) && value > 0) {
+    MINIMUM_DEPOSIT.value = value
+  }
+}
 
 // State
 const depositAmount = ref(0)
@@ -209,8 +219,9 @@ const formattedBalance = computed(() => {
 
 // Methods
 const handleDeposit = async () => {
-  if (!depositAmount.value || depositAmount.value < MINIMUM_DEPOSIT) {
-    alert(`Minimum deposit is TSh ${MINIMUM_DEPOSIT.toLocaleString()}.00`)
+  if (!depositAmount.value || depositAmount.value < MINIMUM_DEPOSIT.value) {
+    errorMessage.value = `Minimum deposit is TSh ${MINIMUM_DEPOSIT.value.toLocaleString()}.00`
+    showErrorModal.value = true
     return
   }
   
@@ -309,6 +320,7 @@ const closePendingModal = () => {
 
 // Lifecycle
 onMounted(async () => {
+  loadMinimumDeposit()
   if (authStore.isLoggedIn) {
     authStore.fetchUserBalance()
   }
